@@ -13,6 +13,8 @@ La partida se guarda automáticamente. **Mercado** incluye una recompensa de anu
 
 ## Panel del vivero
 
+El encuadre del vivero se ajusta con **−** y **+**. El arte de prueba del paquete V1 incluye cinco familias con cuatro etapas cada una y una mesa modular. Las variedades de una misma familia comparten ilustraciones. Los nombres y el progreso de cada ejemplar aparecen al tocarlo.
+
 El tablero diario sigue tres espacios regados, un cruce y dos ventas. Completarlo otorga 500 monedas y 10 gemas. El regalo diario da una gema. Cada gema reduce diez minutos del tiempo de crecimiento de una planta. El festival alterna días y aumenta la probabilidad relativa de mutación rara de 0,90 % a 1,17 % en cruces de juego. La misión introductoria del Mercado conserva su recompensa de 5 monedas.
 
 ## Pruebas

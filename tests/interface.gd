@@ -66,7 +66,8 @@ func verify() -> void:
 	ok = press(screen.body, "Comprar y plantar · 10 monedas") and ok
 	var plot: Button = screen.body.find_child("Bench0", true, false)
 	ok = screen.tab == 0 and screen.game.count("philodendron_1") == 0 and plot != null and ok
-	ok = plot.get_node("Plant").texture != null and ok
+	var initial_texture: Texture2D = plot.get_node("Plant").texture
+	ok = initial_texture != null and initial_texture.resource_path.ends_with("philodendron_propagule.png") and ok
 	for child in plot.get_children():
 		ok = not child is PanelContainer and ok
 	screen.selected = 1
@@ -94,14 +95,21 @@ func verify() -> void:
 	ok = button(screen.body, "Vender · 25").disabled and ok
 	screen.game.advance(301.0)
 	screen.tick()
+	var adult: Node = screen.body.find_child("Bench0", true, false)
+	ok = adult.get_node("Plant").texture.resource_path.ends_with("philodendron_adult.png") and ok
 	ok = press(screen.body, "Vender · 25") and ok
 	ok = screen.game.data.coins == 120 and screen.game.data.plants[0] == null and ok
-	screen.game.data.xp = 30
-	screen.game.sync_slots()
-	screen.render(true)
-	ok = screen.body.find_child("Bench7", true, false) != null and ok
-	screen.game.data.xp = 650
-	screen.game.sync_slots()
+	for level in [[30,8], [100,16], [280,32], [650,64]]:
+		screen.game.data.xp = level[0]
+		screen.game.sync_slots()
+		screen.render(true)
+		ok = screen.game.data.plants.size() == level[1] and screen.body.find_child("Bench%d" % (level[1] - 1), true, false) != null and ok
+	var normal_plot: Control = screen.body.find_child("Bench0", true, false)
+	var normal_height := normal_plot.custom_minimum_size.y
+	screen.change_zoom(-1)
+	var zoomed_plot: Control = screen.body.find_child("Bench0", true, false)
+	ok = zoomed_plot.custom_minimum_size.y < normal_height and ok
+	screen.change_zoom(1)
 	screen.game.add("adenium_1", 1)
 	ok = screen.game.plant(63, "adenium_1") and ok
 	screen.render(true)

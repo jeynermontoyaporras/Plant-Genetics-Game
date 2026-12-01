@@ -30,7 +30,12 @@ var last_tick := 0
 var checkpoint := 0
 var stages: Array[int] = []
 var hero: Texture2D
+const PACK := "res://art/pack-v1/"
+const STAGE_ART := ["propagule", "sprout", "young", "adult"]
+const ZOOM_LEVELS := [0.78, 1.0, 1.18]
+var zoom_level := 1
 var plant_art: Dictionary = {}
+var mission_art: Texture2D
 var table_art: Texture2D
 var greenhouse: TextureRect
 var detail_visible := false
@@ -42,13 +47,18 @@ func _ready() -> void:
 	game.load_game()
 	game.save()
 	last_tick = Time.get_ticks_msec()
-	if ResourceLoader.exists("res://art/greenhouse.jpg"):
-		hero = load("res://art/greenhouse.jpg")
+	hero = load(PACK + "greenhouse.png")
+	mission_art = load(PACK + "ui/mission.png")
 	for id in ["logo", "nursery", "shop", "genetics", "collection", "market", "missions", "events", "gift", "awards", "settings"]:
 		icons[id] = load("res://art/hud/%s.png" % id)
-	table_art = load("res://art/display-table.png")
+	for id in ["water", "coins", "sprout", "gift"]:
+		icons[id] = load(PACK + "ui/%s.png" % id)
+	table_art = load(PACK + "table.png")
 	for group in State.GROUPS:
-		plant_art[group] = load("res://art/plants/%s.png" % group)
+		var textures: Array[Texture2D] = []
+		for stage in STAGE_ART:
+			textures.append(load(PACK + "stages/%s_%s.png" % [group, stage]))
+		plant_art[group] = textures
 	build_shell()
 	render()
 	var ticker := Timer.new()
@@ -260,8 +270,8 @@ func tick() -> void:
 		return
 	for entry in plot_status:
 		var plant: Dictionary = game.data.plants[entry.slot]
-		entry.badge.text = plot_badge(plant)
-		entry.badge.visible = not entry.badge.text.is_empty()
+		entry.badge.texture = plot_badge(plant)
+		entry.badge.visible = entry.badge.texture != null
 	for watch in live:
 		var p: Dictionary = game.data.plants[watch.slot]
 		if game.stage(p) != watch.stage:
@@ -359,12 +369,12 @@ func picture(parent: Control, texture: Texture2D) -> TextureRect:
 	parent.add_child(view)
 	return view
 
-func plot_badge(plant: Dictionary) -> String:
+func plot_badge(plant: Dictionary) -> Texture2D:
 	if plant.water < 25:
-		return "💧"
+		return icons.water
 	if game.stage(plant) == 3:
-		return "●"
-	return ""
+		return icons.coins
+	return null
 
 func show_plot(slot: int) -> void:
 	selected = slot
@@ -390,14 +400,14 @@ func begin_planting() -> void:
 	shop_mode = 0
 	open_tab(1)
 
-func bench_plot(row: BoxContainer, slot: int) -> void:
+func bench_plot(row: BoxContainer, slot: int, zoom: float, height: int, surface: int) -> void:
 	var plant = game.data.plants[slot]
 	var occupied: bool = plant != null
 	var hit := Button.new()
 	hit.name = "Bench%d" % slot
 	hit.mouse_filter = Control.MOUSE_FILTER_PASS
 	hit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hit.custom_minimum_size.y = 207
+	hit.custom_minimum_size.y = height
 	hit.tooltip_text = game.info(plant.id).name if occupied else "Plantar en el espacio %d" % (slot + 1)
 	for style_name in ["normal", "hover", "pressed"]:
 		hit.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
@@ -406,54 +416,41 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	row.add_child(hit)
 
 	if not occupied:
-		var empty_marker := Label.new()
-		empty_marker.text = "+"
-		empty_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		empty_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		empty_marker.add_theme_color_override("font_color", GOLD)
-		empty_marker.add_theme_font_size_override("font_size", 24)
-		empty_marker.add_theme_stylebox_override("normal", flat(Color("#262417cc"), 20, GOLD))
-		hit.add_child(empty_marker)
-		empty_marker.anchor_left = 0.5
-		empty_marker.anchor_right = 0.5
-		empty_marker.offset_left = -21
-		empty_marker.offset_right = 21
-		empty_marker.offset_top = 104
-		empty_marker.offset_bottom = 146
+		var marker := picture(hit, icons.sprout)
+		marker.anchor_left = 0.5
+		marker.anchor_right = 0.5
+		marker.offset_left = -19
+		marker.offset_right = 19
+		marker.offset_top = surface - 38
+		marker.offset_bottom = surface
+		marker.modulate.a = 0.8
 		return
 
 	var item := game.info(plant.id)
-	var size_px: int = [96, 120, 145, 162][game.stage(plant)]
-	var sprite := picture(hit, plant_art[item.group])
+	var stage := game.stage(plant)
+	var size_px := roundi([80, 114, 142, 172][stage] * zoom)
+	var sprite := picture(hit, plant_art[item.group][stage])
 	sprite.name = "Plant"
 	sprite.anchor_left = 0.5
 	sprite.anchor_right = 0.5
 	sprite.offset_left = -size_px / 2.0
 	sprite.offset_right = size_px / 2.0
-	sprite.offset_top = maxi(0, 151 - size_px)
-	sprite.offset_bottom = 151
+	sprite.offset_top = surface - size_px
+	sprite.offset_bottom = surface
+	# Contain and align the visible art to the tabletop for each aspect ratio.
+	sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var texture_size := sprite.texture.get_size()
+	var aspect_height := minf(float(size_px), size_px * texture_size.y / texture_size.x)
+	sprite.offset_top = surface - aspect_height
 
-	var badge := Label.new()
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_color_override("font_color", Color("#ffdf69"))
-	var badge_style := flat(Color("#214849"), 14, GOLD)
-	badge_style.content_margin_left = 0
-	badge_style.content_margin_right = 0
-	badge_style.content_margin_top = 0
-	badge_style.content_margin_bottom = 0
-	badge.add_theme_stylebox_override("normal", badge_style)
-	hit.add_child(badge)
+	var badge := picture(hit, plot_badge(plant))
 	badge.anchor_left = 1.0
 	badge.anchor_right = 1.0
-	badge.offset_left = -48
-	badge.offset_right = -18
-	badge.offset_top = 97
-	badge.offset_bottom = 125
-	badge.text = plot_badge(plant)
-	badge.visible = not badge.text.is_empty()
+	badge.offset_left = -38
+	badge.offset_right = -8
+	badge.offset_top = surface - 56
+	badge.offset_bottom = surface - 26
+	badge.visible = badge.texture != null
 	plot_status.append({"slot":slot, "badge":badge})
 
 func plot_label(parent: Node, message: String, font_size: int, color: Color) -> Label:
@@ -481,11 +478,21 @@ func nursery_overview() -> void:
 	plot_label(sign, "Vivero Botánico", 20, CREAM)
 	var occupied: int = game.data.plants.filter(func(p): return p != null).size()
 	plot_label(sign, "%d de %d espacios" % [occupied, game.data.plants.size()], 12, CREAM)
+	var zoom_controls := stack(sign, false)
+	var zoom_out := action(zoom_controls, "−", change_zoom.bind(-1), zoom_level > 0)
+	zoom_out.tooltip_text = "Alejar el vivero"
+	var zoom_in := action(zoom_controls, "+", change_zoom.bind(1), zoom_level < ZOOM_LEVELS.size() - 1)
+	zoom_in.tooltip_text = "Acercar el vivero"
 
 	var side := stack(overview)
 	side.custom_minimum_size.x = 149
 	var mission := card(side, true)
-	decorate(mission, Color("#fae6c6"), Color("#c0843d"))
+	var skin := StyleBoxTexture.new()
+	skin.texture = mission_art
+	for side_index in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		skin.set_texture_margin(side_index, 10)
+		skin.set_content_margin(side_index, 10)
+	mission.get_parent().add_theme_stylebox_override("panel", skin)
 	mission.add_theme_constant_override("separation", 3)
 	plot_label(mission, "Misión del día", 16, INK)
 	for entry in mission_lines():
@@ -503,26 +510,44 @@ func nursery_overview() -> void:
 	event.add_theme_font_size_override("font_size", 13)
 	event.add_theme_stylebox_override("normal", flat(Color("#3a105b"), 12, Color("#d78fff")))
 
+func change_zoom(direction: int) -> void:
+	var next := clampi(zoom_level + direction, 0, ZOOM_LEVELS.size() - 1)
+	if next != zoom_level:
+		zoom_level = next
+		render()
+
 func nursery() -> void:
 	nursery_overview()
-
 	for first in range(0, game.data.plants.size(), 2):
-		var platform := Control.new()
-		platform.custom_minimum_size.y = 207
-		platform.mouse_filter = Control.MOUSE_FILTER_PASS
-		body.add_child(platform)
-		var table := picture(platform, table_art)
-		table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		table.offset_top = 113
-		table.stretch_mode = TextureRect.STRETCH_SCALE
-		var row := stack(platform, false)
-		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		row.offset_left = 36
-		row.offset_right = -36
-		bench_plot(row, first)
-		bench_plot(row, first + 1)
+		cultivation_table(first, ZOOM_LEVELS[zoom_level])
 		if detail_visible and selected in [first, first + 1]:
 			plant_details()
+
+func cultivation_table(first: int, zoom: float) -> void:
+	var surface := roundi(171 * zoom)
+	var table_width := roundi(356 * zoom)
+	var table_height := roundi(table_width * table_art.get_size().y / table_art.get_size().x)
+	var table_top := surface - roundi(37 * zoom)
+	var height := table_top + table_height
+	var platform := Control.new()
+	platform.custom_minimum_size.y = height
+	platform.mouse_filter = Control.MOUSE_FILTER_PASS
+	body.add_child(platform)
+	var table := picture(platform, table_art)
+	table.anchor_left = 0.5
+	table.anchor_right = 0.5
+	table.offset_left = -table_width / 2.0
+	table.offset_right = table_width / 2.0
+	table.offset_top = table_top
+	table.offset_bottom = height
+	var row := stack(platform, false)
+	row.anchor_left = 0.5
+	row.anchor_right = 0.5
+	row.anchor_bottom = 1.0
+	row.offset_left = -table_width * 0.46
+	row.offset_right = table_width * 0.46
+	bench_plot(row, first, zoom, height, surface)
+	bench_plot(row, first + 1, zoom, height, surface)
 
 func mission_lines() -> Array[String]:
 	var daily: Dictionary = game.data.daily
@@ -614,7 +639,7 @@ func plant_details() -> void:
 		return
 	var item := game.info(chosen.id)
 	var summary := stack(detail, false)
-	var thumbnail := picture(summary, plant_art[item.group])
+	var thumbnail := picture(summary, plant_art[item.group][game.stage(chosen)])
 	thumbnail.custom_minimum_size = Vector2(74, 74)
 	var facts := stack(summary) as VBoxContainer
 	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -686,12 +711,9 @@ func water_selected() -> void:
 	var plot := body.find_child("Bench%d" % selected, true, false)
 	if plot == null:
 		return
-	var drops := Label.new()
-	drops.text = "💧"
-	drops.add_theme_font_size_override("font_size", 25)
-	drops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var drops := picture(plot, icons.water)
 	drops.position = Vector2(73, 8)
-	plot.add_child(drops)
+	drops.size = Vector2(28, 28)
 	var animation := drops.create_tween().set_parallel()
 	animation.tween_property(drops, "position:y", 35.0, 0.65)
 	animation.tween_property(drops, "modulate:a", 0.0, 0.65)
@@ -774,7 +796,7 @@ func shop_row(id: String, title: String, description: String, price: int, unlock
 	var details := slot
 	if not item.is_empty():
 		var row := stack(slot, false)
-		var thumb := picture(row, plant_art[item.group])
+		var thumb := picture(row, plant_art[item.group][3])
 		thumb.custom_minimum_size = Vector2(68, 68)
 		details = stack(row) as VBoxContainer
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
