@@ -5,6 +5,7 @@ const CREAM := Color("#f5e8cd")
 const MUTED := Color("#abc4ae")
 const GOLD := Color("#e9ba66")
 const GROUP_ICONS := {"philodendron":"♥","monstera":"✿","adenium":"❀","zz":"❧","cactus":"♠"}
+const BENCHES := [Vector2(0.25, 0.51), Vector2(0.45, 0.45), Vector2(0.52, 0.65), Vector2(0.76, 0.57)]
 const RARITIES := {"common":"Común","uncommon":"Poco común","rare":"Rara","legendary":"Legendaria"}
 
 var game := State.new()
@@ -25,6 +26,7 @@ var last_tick := 0
 var checkpoint := 0
 var stages: Array[int] = []
 var hero: Texture2D
+var plant_art: Dictionary = {}
 var paused := false
 
 func _ready() -> void:
@@ -33,6 +35,8 @@ func _ready() -> void:
 	last_tick = Time.get_ticks_msec()
 	if ResourceLoader.exists("res://art/greenhouse.jpg"):
 		hero = load("res://art/greenhouse.jpg")
+	for group in State.GROUPS:
+		plant_art[group] = load("res://art/plants/%s.png" % group)
 	build_shell()
 	render()
 	var ticker := Timer.new()
@@ -71,6 +75,7 @@ func flat(color: Color, radius: int, border := Color.TRANSPARENT) -> StyleBoxFla
 
 func stack(parent: Node, vertical := true) -> BoxContainer:
 	var box: BoxContainer = VBoxContainer.new() if vertical else HBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.add_theme_constant_override("separation", 8)
 	parent.add_child(box)
 	return box
@@ -87,6 +92,7 @@ func label(parent: Node, value: String, font_size := 17, color := CREAM) -> Labe
 func action(parent: Node, title: String, callback: Callable, enabled := true, strong := false) -> Button:
 	var button := Button.new()
 	button.text = title
+	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.custom_minimum_size.y = 44
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 15)
@@ -105,6 +111,7 @@ func action(parent: Node, title: String, callback: Callable, enabled := true, st
 
 func card(parent: Node) -> VBoxContainer:
 	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel.add_theme_stylebox_override("panel", flat(Color("#162d25"), 14, Color("#355345")))
 	parent.add_child(panel)
 	return stack(panel)
@@ -124,11 +131,18 @@ func build_shell() -> void:
 	var line := stack(header, false)
 	var brand := label(line, "❧  Plant Genetics Tycoon", 22)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brand.autowrap_mode = TextServer.AUTOWRAP_OFF
+	brand.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	coins = label(line, "", 21, GOLD)
+	coins.autowrap_mode = TextServer.AUTOWRAP_OFF
+	coins.custom_minimum_size.x = 94
+	coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	progress = label(header, "", 14, MUTED)
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 12
 	root.add_child(scroll)
 	body = stack(scroll)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -168,7 +182,7 @@ func tick() -> void:
 	if now - checkpoint >= 10000:
 		game.save()
 		checkpoint = now
-	if game.data.day != previous_day or (tab in [2, 4] and stages != plant_stages()):
+	if game.data.day != previous_day or (tab in [0, 2, 4] and stages != plant_stages()):
 		render()
 		return
 	for watch in live:
@@ -177,6 +191,7 @@ func tick() -> void:
 			render()
 			break
 		watch.label.text = plant_status(p)
+		watch.bar.value = growth(p)
 
 func plant_stages() -> Array[int]:
 	var result: Array[int] = []
@@ -224,49 +239,94 @@ func plant_status(p: Dictionary) -> String:
 	var remaining := "Lista" if time == 0 else "%d:%02d" % [time / 60, time % 60]
 	return "%s · %s\nHumedad %d%% · Salud %d%% · Luz %d%% · Nutrientes %d%%" % [stage_name(p), remaining, int(p.water), int(p.health), p.light, p.nutrients]
 
+func growth(p: Dictionary) -> float:
+	return clampf(100.0 * (1.0 - p.left / p.total), 0.0, 100.0)
+
 func watch_plant(parent: Node, slot: int, p: Dictionary) -> void:
 	var status := label(parent, plant_status(p), 15, MUTED)
-	live.append({"slot":slot,"label":status,"stage":game.stage(p)})
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size.y = 10
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", flat(Color("#0d2116"), 6, Color("#597653")))
+	bar.add_theme_stylebox_override("fill", flat(Color("#76b84e"), 6))
+	bar.value = growth(p)
+	parent.add_child(bar)
+	live.append({"slot":slot,"label":status,"stage":game.stage(p),"bar":bar})
+
+func picture(parent: Control, texture: Texture2D) -> TextureRect:
+	var view := TextureRect.new()
+	view.texture = texture
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(view)
+	return view
+
+func bench_plot(frame: Control, slot: int, anchor: Vector2) -> void:
+	var p = game.data.plants[slot]
+	var title := "+  Espacio %d" % (slot + 1)
+	var item: Dictionary
+	var size_px := 0
+	if p != null:
+		item = game.info(p.id)
+		title = item.name
+		size_px = [50, 70, 94, 114][game.stage(p)]
+	var hit := Button.new()
+	hit.name = "Bench%d" % slot
+	hit.mouse_filter = Control.MOUSE_FILTER_PASS
+	hit.tooltip_text = title
+	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("focus", flat(Color.TRANSPARENT, 14, GOLD))
+	hit.pressed.connect(func(): selected = slot; render())
+	frame.add_child(hit)
+	hit.anchor_left = anchor.x
+	hit.anchor_right = anchor.x
+	hit.anchor_top = anchor.y
+	hit.anchor_bottom = anchor.y
+	hit.offset_left = -58
+	hit.offset_right = 58
+	hit.offset_top = -maxi(20, size_px)
+	hit.offset_bottom = 32
+	if p != null:
+		var sprite := picture(hit, plant_art[item.group])
+		sprite.name = "Plant"
+		sprite.position = Vector2((116 - size_px) / 2.0, 0)
+		sprite.size = Vector2(size_px, size_px)
+		if slot != selected:
+			return
+	var badge := Label.new()
+	badge.text = title
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_color_override("font_color", GOLD if selected == slot else CREAM)
+	badge.add_theme_font_size_override("font_size", 13)
+	var background := PanelContainer.new()
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_theme_stylebox_override("panel", flat(Color("#15271de9"), 12, GOLD if selected == slot else Color("#ac8a57")))
+	hit.add_child(background)
+	background.anchor_top = 1.0
+	background.anchor_bottom = 1.0
+	background.anchor_right = 1.0
+	background.offset_top = -30
+	background.add_child(badge)
 
 func nursery() -> void:
 	heading("Mi vivero", "%d de %d espacios ocupados" % [game.data.plants.filter(func(p): return p != null).size(), game.data.plants.size()])
-	var display := PanelContainer.new()
-	display.add_theme_stylebox_override("panel", flat(Color("#294a36"), 12, Color("#426450")))
-	body.add_child(display)
 	var frame := Control.new()
-	frame.custom_minimum_size.y = 285
+	frame.custom_minimum_size.y = 328
 	frame.clip_contents = true
-	display.add_child(frame)
-	if hero:
-		var art := TextureRect.new()
-		art.texture = hero
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		frame.add_child(art)
-		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var margin := MarginContainer.new()
-	frame.add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left","right","top","bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12 if side != "top" else 94)
-	var plots := GridContainer.new()
-	plots.columns = 2
-	plots.add_theme_constant_override("h_separation", 8)
-	plots.add_theme_constant_override("v_separation", 8)
-	margin.add_child(plots)
+	frame.mouse_filter = Control.MOUSE_FILTER_PASS
+	body.add_child(frame)
+	var art := picture(frame, hero)
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var first := selected - selected % 4
 	for slot in range(first, mini(first + 4, game.data.plants.size())):
-		var p = game.data.plants[slot]
-		var title := "+\nEspacio %d" % (slot + 1)
-		if p != null:
-			var item := game.info(p.id)
-			title = "%s\n%s" % [GROUP_ICONS[item.group], item.name]
-		var button := action(plots, title, func(): selected = slot; render(), true, selected == slot)
-		button.add_theme_stylebox_override("normal", flat(Color("#162e25e8") if selected != slot else Color("#d7ad62ec"), 10, GOLD if selected == slot else Color("#abc4ae")))
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 83
-		button.add_theme_font_size_override("font_size", 19)
+		bench_plot(frame, slot, BENCHES[slot - first])
 	if game.data.plants.size() > 4:
 		var pages := stack(body, false)
 		action(pages, "← Espacios", func(): selected = first - 4; render(), first > 0)
@@ -289,8 +349,9 @@ func nursery() -> void:
 	label(detail, "%s   /   %s" % [item.species, RARITIES[item.proposed_rarity]], 15, GOLD)
 	watch_plant(detail, selected, chosen)
 	var actions := stack(detail, false)
-	action(actions, "Regar", func(): game.water(selected); commit(true,"Regaste la planta."))
+	action(actions, "Regar", water_selected)
 	action(actions, "Trasplantar", show_repot)
+	action(actions, "Reproducir", open_tab.bind(2), game.stage(chosen) == 3)
 	var ready := game.stage(chosen) == 3
 	action(actions, "Vender · %d" % game.value(chosen), func(): commit(game.sell(selected),"Vendiste la planta."), ready, true)
 	if ready and chosen.pot == "Cerámica":
@@ -299,8 +360,26 @@ func nursery() -> void:
 		if game.count(name) > 0 and (name != "Floración" or item.group == "adenium"):
 			action(detail, "%s · %d disponibles" % [name, game.count(name)], func(): commit(game.fertilize(selected, name),"Aplicaste fertilizante."), chosen.fed != game.stage(chosen))
 
+func water_selected() -> void:
+	game.water(selected)
+	commit(true, "Regaste la planta.")
+	var plot := body.find_child("Bench%d" % selected, true, false)
+	if plot == null:
+		return
+	var drops := Label.new()
+	drops.text = "💧"
+	drops.add_theme_font_size_override("font_size", 25)
+	drops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drops.position = Vector2(73, 8)
+	plot.add_child(drops)
+	var animation := drops.create_tween().set_parallel()
+	animation.tween_property(drops, "position:y", 35.0, 0.65)
+	animation.tween_property(drops, "modulate:a", 0.0, 0.65)
+	animation.chain().tween_callback(drops.queue_free)
+
 func dropdown(parent: Node, entries: Array) -> OptionButton:
 	var menu := OptionButton.new()
+	menu.mouse_filter = Control.MOUSE_FILTER_PASS
 	menu.custom_minimum_size.y = 44
 	for entry in entries:
 		menu.add_item(str(entry))
@@ -352,12 +431,39 @@ func store() -> void:
 	for item in stock:
 		shop_row(item, item, "", stock[item], true)
 
+func buy_from_shop(id: String, title: String) -> void:
+	if not game.buy(id):
+		commit(false, "")
+		return
+	if game.catalog.has(id):
+		var space: int = selected if game.data.plants[selected] == null else game.data.plants.find(null)
+		if space >= 0 and game.plant(space, id):
+			selected = space
+			tab = 0
+			scroll.scroll_vertical = 0
+			commit(true, "Compraste y plantaste %s." % title)
+			return
+		commit(true, "%s quedó en inventario. Liberá un espacio para plantar." % title)
+		return
+	commit(true, "Compraste " + title + ".")
+
 func shop_row(id: String, title: String, description: String, price: int, unlocked: bool) -> void:
 	var slot := card(body)
-	label(slot, title, 20)
+	var item := game.info(id)
+	var details := slot
+	if not item.is_empty():
+		var row := stack(slot, false)
+		var thumb := picture(row, plant_art[item.group])
+		thumb.custom_minimum_size = Vector2(68, 68)
+		details = stack(row) as VBoxContainer
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label(details, title, 20)
 	if not description.is_empty():
-		label(slot, description, 14, MUTED)
-	action(slot, "Comprar · %d monedas    /    Tenés %d" % [price,game.count(id)] if unlocked else "Se desbloquea al subir de nivel", func(): commit(game.buy(id),"Compraste " + title + "."), unlocked and game.data.coins >= price)
+		label(details, description, 14, MUTED)
+	var caption := "Comprar · %d monedas" % price
+	if not item.is_empty() and game.data.plants.has(null):
+		caption = "Comprar y plantar · %d monedas" % price
+	action(slot, caption if unlocked else "Se desbloquea al subir de nivel", buy_from_shop.bind(id, title), unlocked and game.data.coins >= price)
 
 func genetics() -> void:
 	heading("Genética", "Reproducí plantas adultas y registrá nuevas variedades.")

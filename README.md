@@ -6,7 +6,7 @@ Prototipo jugable de gestión de un vivero tropical. Corre sin conexión en Godo
 
 1. Abrí `project.godot` en Godot y presioná **F5**.
 2. En **Tienda**, comprá un esqueje de filodendro verde por 10 monedas.
-3. Volvé a **Vivero**, elegí un espacio y plantá. Regá con el botón **Regar**. En cinco minutos llega a adulta.
+3. La compra se planta en un espacio libre y abre el vivero. Tocá la planta sobre la mesa y usá **Regar**. En cinco minutos llega a adulta.
 4. Vendelo por 25 monedas, o entregá la primera planta adulta en **Mercado** por 33. Usá **Genética** para reproducir plantas adultas y **Colección** para consultar el catálogo y tus cruces.
 
 La partida se guarda automáticamente. **Mercado** incluye una recompensa de anuncio simulada y una misión diaria de riego.
@@ -40,5 +40,5 @@ El APK de depuración está destinado a instalación directa. El AAB requiere un
 - Cada planta adulta permite una reproducción asexual o una participación en un cruce de adenios. La reproducción asexual conserva la variedad en esta fase y cuesta el 55 % del valor de venta, con mínimo de 4 monedas. El cruce cuesta el 45 % de la suma de ambos valores, con mínimo de 12. Los híbridos parten de 50 monedas y aplican los multiplicadores de rareza de la especificación.
 - El pedido introductorio paga 8 monedas adicionales una sola vez. La misión de riego paga 5 monedas diarias. El abono simulado se puede reclamar una vez al día. El día cambia a medianoche en Costa Rica.
 - La partida en formato JSON v1 usa reemplazo del archivo y respaldo recuperable. El tiempo offline se limita a ocho horas por regreso. Un reloj atrasado produce cero avance offline hasta superar la última marca guardada.
-- El arte del invernadero se generó para este prototipo. `concept.png` es la referencia visual del paquete original. Las plantas se representan mediante símbolos, nombres y etapas.
+- El arte del invernadero se generó para este prototipo. `concept.png` es la referencia visual del paquete original. Las plantas usan ilustraciones por grupo botánico y cambian de tamaño conforme crecen.
 - Quedan pendientes de validación el balance de reproducción y cuidado, el arte y las animaciones por variedad, la integración de anuncios de prueba y la verificación en Android. La genética y el cultivo son mecánicas ficticias de juego.

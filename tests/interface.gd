@@ -23,6 +23,28 @@ func press(node: Node, caption: String) -> bool:
 	control.pressed.emit()
 	return true
 
+func pointer(position: Vector2, pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.position = position
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	event.pressed = pressed
+	return event
+
+func swipe_over(control: Button, screen: Control) -> bool:
+	# The headless display exposes native ScrollContainer touch handling via emulation.
+	Input.emulate_touch_from_mouse = true
+	var start := control.get_global_rect().get_center()
+	root.push_input(pointer(start, true), true)
+	var drag := InputEventMouseMotion.new()
+	drag.position = start - Vector2(0, 105)
+	drag.relative = Vector2(0, -105)
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(drag, true)
+	root.push_input(pointer(drag.position, false), true)
+	Input.emulate_touch_from_mouse = false
+	return screen.scroll.scroll_vertical > 0 and screen.game.data.coins == 100
+
 func verify() -> void:
 	var screen = SCENE.instantiate()
 	screen.game.path = TEST_SAVE
@@ -30,9 +52,18 @@ func verify() -> void:
 	await process_frame
 	var ok: bool = screen.hero != null and screen.game.data.coins == 100
 	ok = press(screen.body, "Ir a la tienda") and ok
-	ok = press(screen.body, "Comprar · 10 monedas") and ok
-	screen.open_tab(0)
-	ok = press(screen.body, "Plantar Verde") and ok
+	await process_frame
+	await process_frame
+	var buy_button := button(screen.body, "Comprar y plantar · 10 monedas")
+	ok = buy_button != null and swipe_over(buy_button, screen) and ok
+	ok = not screen.scroll.get_v_scroll_bar().visible and ok
+	ok = press(screen.body, "Comprar y plantar · 10 monedas") and ok
+	var plot: Button = screen.body.find_child("Bench0", true, false)
+	ok = screen.tab == 0 and screen.game.count("philodendron_1") == 0 and plot != null and ok
+	ok = plot.get_node("Plant").texture != null and ok
+	screen.selected = 1
+	plot.pressed.emit()
+	ok = screen.selected == 0 and ok
 	ok = press(screen.body, "Regar") and ok
 	ok = press(screen.body, "Trasplantar") and ok
 	var popup := screen.get_child(screen.get_child_count() - 1)
