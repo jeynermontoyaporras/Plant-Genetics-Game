@@ -23,7 +23,7 @@ func _init(save_path := "user://nursery.json") -> void:
 		item.sell = int(item.sell)
 		catalog[item.id] = item
 	rng.randomize()
-	data = {"version":1, "coins":int(source.initial_coins), "xp":0, "plants":[], "stock":{}, "seen":{}, "discoveries":{}, "sold":0, "order":false, "day":0, "watered":false, "mission":false, "ad":false, "wall":0}
+	data = {"version":1, "coins":int(source.initial_coins), "xp":0, "plants":[], "stock":{}, "seen":{}, "discoveries":{}, "sold":0, "order":false, "day":0, "watered":false, "mission":false, "ad":false, "wall":0, "gems":0, "daily":new_daily(), "animations":true}
 	data.plants.resize(int(source.initial_slots))
 
 func level() -> int:
@@ -94,6 +94,8 @@ func water(slot: int) -> void:
 	p.water = 100.0
 	p.health = minf(100, p.health + 8)
 	data.watered = true
+	if slot not in data.daily.waters:
+		data.daily.waters.append(slot)
 
 func fertilize(slot: int, name: String) -> bool:
 	var p: Dictionary = data.plants[slot]
@@ -150,6 +152,7 @@ func sell(slot: int, with_pot := false, order := false) -> bool:
 		add(p.pot, 1)
 	data.plants[slot] = null
 	data.sold += 1
+	data.daily.sales += 1
 	data.order = data.order or order
 	data.xp += 8
 	sync_slots()
@@ -169,9 +172,9 @@ func clone_plant(slot: int) -> bool:
 	sync_slots()
 	return true
 
-func mutation(roll: int) -> int:
+func mutation(roll: int, festival := false) -> int:
 	if roll < 9500: return 0
-	if roll < 9900: return 1
+	if roll < (9873 if festival else 9900): return 1
 	if roll < 9990: return 2
 	return 3
 
@@ -193,7 +196,7 @@ func cross(first: int, second: int, variety: String) -> String:
 	var a_color: String = left.get("color", colors.get(a.id, "Rosado"))
 	var b_color: String = right.get("color", colors.get(b.id, "Rosado"))
 	var color: String = [a_color,b_color,"Rosado",a_color + " / " + b_color][rng.randi_range(0, 3)]
-	var rarity := mutation(rng.randi_range(0, 9999))
+	var rarity := mutation(rng.randi_range(0, 9999), festival_active())
 	var speed := rng.randi_range(85, 115)
 	var flower_roll := rng.randi_range(0, 99)
 	var double_chance := 40 if a.bloom or b.bloom else 20
@@ -205,6 +208,7 @@ func cross(first: int, second: int, variety: String) -> String:
 	b.crossed = true
 	add(id, 1)
 	data.xp += 15
+	data.daily.crosses += 1
 	sync_slots()
 	return id
 
@@ -215,6 +219,39 @@ func refresh_day(now: int) -> void:
 		data.watered = false
 		data.mission = false
 		data.ad = false
+		data.daily = new_daily()
+
+func new_daily() -> Dictionary:
+	return {"waters":[], "sales":0, "crosses":0, "board":false, "gift":false}
+
+func festival_active() -> bool:
+	return int(data.day) % 2 == 0
+
+func board_ready() -> bool:
+	return data.daily.waters.size() >= 3 and data.daily.sales >= 2 and data.daily.crosses >= 1
+
+func claim_board() -> bool:
+	if not board_ready() or data.daily.board:
+		return false
+	data.daily.board = true
+	data.coins += 500
+	data.gems += 10
+	return true
+
+func claim_daily_gift() -> bool:
+	if data.daily.gift:
+		return false
+	data.daily.gift = true
+	data.gems += 1
+	return true
+
+func accelerate(slot: int) -> bool:
+	var p = data.plants[slot]
+	if p == null or p.left <= 0 or data.gems < 1:
+		return false
+	data.gems -= 1
+	p.left = maxf(0, p.left - 600)
+	return true
 
 func claim_mission() -> bool:
 	if not data.watered or data.mission:
@@ -254,8 +291,20 @@ func usable(candidate: Variant) -> bool:
 	if not candidate is Dictionary or candidate.get("version") != 1:
 		return false
 	for key in data:
+		if key in ["gems", "daily", "animations"] and not candidate.has(key):
+			continue
 		if not candidate.has(key) or (typeof(candidate[key]) != typeof(data[key]) and not (typeof(data[key]) == TYPE_INT and candidate[key] is float)):
 			return false
+	if candidate.has("gems") and candidate.gems < 0:
+		return false
+	if candidate.has("daily"):
+		var daily: Dictionary = candidate.daily
+		if not daily.get("waters") is Array or not daily.get("board") is bool or not daily.get("gift") is bool:
+			return false
+		for key in ["sales", "crosses"]:
+			var count: Variant = daily.get(key)
+			if not (count is int or count is float) or count < 0:
+				return false
 	if candidate.coins < 0 or candidate.xp < 0 or candidate.plants.size() < 4 or candidate.plants.size() > 64:
 		return false
 	for amount in candidate.stock.values():
@@ -297,6 +346,12 @@ func load_game(now := int(Time.get_unix_time_from_system())) -> void:
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(candidate))
 		if usable(parsed):
 			data = parsed
+			if not data.has("gems"):
+				data.gems = 0
+			if not data.has("daily"):
+				data.daily = new_daily()
+			if not data.has("animations"):
+				data.animations = true
 			advance(clampf(now - float(data.wall), 0, OFFLINE_CAP))
 			data.wall = maxi(now, int(data.wall))
 			sync_slots()

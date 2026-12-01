@@ -56,7 +56,8 @@ func verify() -> void:
 	for slot in [2, 3]:
 		var starter: Node = screen.body.find_child("Bench%d" % slot, true, false)
 		ok = starter != null and starter.get_node("Plant").texture != null and ok
-	ok = press(screen.body, "+ Plantar") and ok
+	screen.plant_shortcut.pressed.emit()
+	ok = screen.tab == 1 and ok
 	await process_frame
 	await process_frame
 	var buy_button := button(screen.body, "Comprar y plantar · 10 monedas")

@@ -14,6 +14,9 @@ var root: VBoxContainer
 var body: VBoxContainer
 var scroll: ScrollContainer
 var coins: Label
+var gems: Label
+var icons: Dictionary = {}
+var plant_shortcut: Button
 var progress: Label
 var xp_bar: ProgressBar
 var notice: Label
@@ -42,6 +45,8 @@ func _ready() -> void:
 	last_tick = Time.get_ticks_msec()
 	if ResourceLoader.exists("res://art/greenhouse.jpg"):
 		hero = load("res://art/greenhouse.jpg")
+	for id in ["logo", "nursery", "shop", "genetics", "collection", "market", "missions", "events", "gift", "awards", "settings"]:
+		icons[id] = load("res://art/hud/%s.png" % id)
 	table_art = load("res://art/display-table.png")
 	for group in State.GROUPS:
 		plant_art[group] = load("res://art/plants/%s.png" % group)
@@ -133,7 +138,7 @@ func build_shell() -> void:
 	greenhouse.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	greenhouse.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.10, 0.08, 0.19)
+	shade.color = Color(0.04, 0.10, 0.08, 0.07)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	greenhouse.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -143,18 +148,28 @@ func build_shell() -> void:
 	for side in ["left","right","top","bottom"]:
 		margins.add_theme_constant_override("margin_" + side, 12)
 	root = stack(margins)
-	var header := card(root)
-	var line := stack(header, false)
-	var brand := label(line, "❧  Plant Genetics Tycoon", 22)
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	brand.autowrap_mode = TextServer.AUTOWRAP_OFF
-	brand.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	coins = label(line, "", 21, GOLD)
-	coins.autowrap_mode = TextServer.AUTOWRAP_OFF
-	coins.custom_minimum_size.x = 94
-	coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	progress = label(header, "", 14, MUTED)
-	xp_bar = meter(header, Color("#0c2116"), Color("#88bc50"), 6)
+	var header := stack(root, false)
+	var logo := picture(header, icons.logo)
+	logo.custom_minimum_size = Vector2(104, 78)
+	var level_panel := card(header)
+	level_panel.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	decorate(level_panel, Color("#103c39"), Color("#72b49d"))
+	level_panel.alignment = BoxContainer.ALIGNMENT_CENTER
+	level_panel.add_theme_constant_override("separation", 4)
+	progress = label(level_panel, "", 14, Color.WHITE)
+	progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	xp_bar = meter(level_panel, Color("#042c36"), Color("#33b8ee"), 10)
+	var balances := card(header)
+	decorate(balances, Color("#152625"), GOLD)
+	balances.alignment = BoxContainer.ALIGNMENT_CENTER
+	balances.add_theme_constant_override("separation", 2)
+	coins = currency_label(balances, GOLD)
+	gems = currency_label(balances, Color("#f1b0ff"))
+	var gear := icon_button(header, "settings", "", show_settings, 34, 50)
+	gear.size_flags_horizontal = Control.SIZE_SHRINK_END
+	gear.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gear.custom_minimum_size.x = 46
+	gear.tooltip_text = "Ajustes"
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -165,17 +180,59 @@ func build_shell() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notice = label(root, "", 14, GOLD)
 	var footer := stack(root, false)
-	var tabs := ["⌂\nVivero", "▣\nTienda", "✿\nGenética", "▤\nColección", "◆\nMercado"]
+	footer.add_theme_constant_override("separation", 4)
+	var tabs := ["Vivero", "Tienda", "Genética", "Colección", "Mercado"]
+	var tab_icons := ["nursery", "shop", "genetics", "collection", "market"]
 	for index in range(tabs.size()):
-		var button := action(footer, tabs[index], open_tab.bind(index))
-		button.add_theme_font_size_override("font_size", 13)
-		button.custom_minimum_size.y = 54
-		for state in ["normal","hover","pressed","disabled","focus"]:
-			var style := button.get_theme_stylebox(state).duplicate()
-			style.content_margin_left = 4
-			style.content_margin_right = 4
-			button.add_theme_stylebox_override(state, style)
-		nav.append(button)
+		nav.append(icon_button(footer, tab_icons[index], tabs[index], open_tab.bind(index), 47, 73))
+	plant_shortcut = action(self, "+\nPlantar", begin_planting, true, true)
+	plant_shortcut.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	plant_shortcut.offset_left = -83
+	plant_shortcut.offset_right = -10
+	plant_shortcut.offset_top = -168
+	plant_shortcut.offset_bottom = -95
+	plant_shortcut.add_theme_font_size_override("font_size", 15)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style := flat(Color("#16612c") if state != "disabled" else Color("#364e3b"), 36, Color("#d3f06e"))
+		style.set_border_width_all(2)
+		style.content_margin_left = 0
+		style.content_margin_right = 0
+		plant_shortcut.add_theme_stylebox_override(state, style)
+	plant_shortcut.add_theme_color_override("font_color", Color.WHITE)
+	plant_shortcut.add_theme_color_override("font_hover_color", Color.WHITE)
+
+func currency_label(parent: Node, color: Color) -> Label:
+	var line := label(parent, "", 16, color)
+	line.custom_minimum_size.x = 70
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return line
+
+func decorate(panel: VBoxContainer, color: Color, edge: Color) -> void:
+	var style := flat(color, 13, edge)
+	style.set_border_width_all(2)
+	style.shadow_color = Color("#100802a8")
+	style.shadow_size = 4
+	panel.get_parent().add_theme_stylebox_override("panel", style)
+
+func icon_button(parent: Node, id: String, title: String, callback: Callable, icon_size: int, height: int) -> Button:
+	var button := action(parent, "", callback)
+	button.custom_minimum_size.y = height
+	button.tooltip_text = title
+	for state in ["normal", "hover", "pressed"]:
+		var style := flat(Color("#16282c") if state == "normal" else Color("#355145"), 12, Color("#b18550"))
+		style.set_border_width_all(2)
+		button.add_theme_stylebox_override(state, style)
+	var content := stack(button) as VBoxContainer
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 0)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var icon := picture(content, icons[id])
+	icon.custom_minimum_size = Vector2(0, icon_size)
+	if not title.is_empty():
+		plot_label(content, title, 12, Color.WHITE)
+	return button
 
 func open_tab(index: int) -> void:
 	tab = index
@@ -206,6 +263,8 @@ func tick() -> void:
 		var plant: Dictionary = game.data.plants[entry.slot]
 		entry.bar.value = growth(plant)
 		entry.caption.text = plot_caption(plant)
+		entry.badge.text = plot_badge(plant)
+		entry.badge.visible = not entry.badge.text.is_empty()
 	for watch in live:
 		var p: Dictionary = game.data.plants[watch.slot]
 		if game.stage(p) != watch.stage:
@@ -230,16 +289,23 @@ func render(reset_scroll := false) -> void:
 	care_panel = null
 	greenhouse.visible = tab == 0
 	stages = plant_stages()
-	coins.text = "● %s" % int(game.data.coins)
+	coins.text = "●  %s" % int(game.data.coins)
+	gems.text = "◆  %s" % int(game.data.gems)
+	gems.tooltip_text = "Gemas de juego"
+	plant_shortcut.visible = tab == 0
+	plant_shortcut.disabled = not game.data.plants.has(null)
 	coins.tooltip_text = "Monedas virtuales"
 	var level := game.level()
 	var target: int = State.XP[mini(level + 1, State.XP.size() - 1)]
-	progress.text = "Nivel %d · %s     /     %d de %d XP" % [level + 1, State.LEVELS[level], int(game.data.xp), target]
+	progress.text = "Nivel %d · %s\nXP %d / %d" % [level + 1, State.LEVELS[level], int(game.data.xp), target]
 	xp_bar.value = 100.0 if level == State.XP.size() - 1 else 100.0 * (game.data.xp - State.XP[level]) / (target - State.XP[level])
 	notice.text = notice_text
 	notice.visible = not notice_text.is_empty()
 	for i in range(nav.size()):
-		var nav_style := flat(Color("#436e29") if tab == i else Color("#3b291e"), 10, GOLD if tab == i else Color("#855c36"))
+		var nav_style := flat(Color("#196a29") if tab == i else Color("#31251c"), 13, Color("#d9ff90") if tab == i else Color("#b18a54"))
+		nav_style.set_border_width_all(2)
+		nav_style.shadow_color = Color("#b7ea6080") if tab == i else Color("#231208ae")
+		nav_style.shadow_size = 4
 		nav_style.content_margin_left = 4
 		nav_style.content_margin_right = 4
 		nav[i].add_theme_stylebox_override("normal", nav_style)
@@ -304,6 +370,13 @@ func plot_caption(plant: Dictionary) -> String:
 		return "Falta agua · %d:%02d" % [seconds / 60, seconds % 60]
 	return "%s · %d:%02d" % [stage_name(plant), seconds / 60, seconds % 60]
 
+func plot_badge(plant: Dictionary) -> String:
+	if plant.water < 25:
+		return "💧"
+	if game.stage(plant) == 3:
+		return "●"
+	return ""
+
 func show_plot(slot: int) -> void:
 	selected = slot
 	detail_visible = true
@@ -335,7 +408,7 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	hit.name = "Bench%d" % slot
 	hit.mouse_filter = Control.MOUSE_FILTER_PASS
 	hit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hit.custom_minimum_size.y = 224
+	hit.custom_minimum_size.y = 199
 	hit.tooltip_text = game.info(plant.id).name if occupied else "Plantar en el espacio %d" % (slot + 1)
 	for style_name in ["normal", "hover", "pressed"]:
 		hit.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
@@ -345,15 +418,15 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 
 	if occupied:
 		var item := game.info(plant.id)
-		var size_px: int = [76, 103, 126, 148][game.stage(plant)]
+		var size_px: int = [91, 115, 144, 166][game.stage(plant)]
 		var sprite := picture(hit, plant_art[item.group])
 		sprite.name = "Plant"
 		sprite.anchor_left = 0.5
 		sprite.anchor_right = 0.5
 		sprite.offset_left = -size_px / 2.0
 		sprite.offset_right = size_px / 2.0
-		sprite.offset_top = 150 - size_px
-		sprite.offset_bottom = 150
+		sprite.offset_top = 132 - size_px
+		sprite.offset_bottom = 132
 
 	var is_selected := detail_visible and slot == selected
 	var plaque := PanelContainer.new()
@@ -367,7 +440,7 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	plaque.anchor_right = 1.0
 	plaque.offset_left = 5
 	plaque.offset_right = -5
-	plaque.offset_top = 137
+	plaque.offset_top = 115
 	var facts := stack(plaque)
 	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	facts.add_theme_constant_override("separation", 2)
@@ -377,11 +450,39 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 		return
 	var item := game.info(plant.id)
 	plot_label(facts, PLANT_GROUPS[item.group], 17, CREAM)
-	plot_label(facts, item.name, 13, GOLD)
+	plot_label(facts, item.name, 12, CREAM)
+	var rarity: int = {"common":1, "uncommon":2, "rare":4, "legendary":5}.get(item.proposed_rarity, 1)
+	var stars := plot_label(facts, "★".repeat(rarity) + "☆".repeat(5 - rarity), 13, GOLD)
+	stars.tooltip_text = RARITIES[item.proposed_rarity]
 	var bar := meter(facts, Color("#203523"), Color("#86cf3e"), 6)
 	bar.value = growth(plant)
 	var caption := plot_label(facts, plot_caption(plant), 12, CREAM)
-	plot_status.append({"slot":slot, "bar":bar, "caption":caption})
+	if game.stage(plant) == 3:
+		var ready_style := flat(Color("#1d6633"), 5, Color("#57a751"))
+		ready_style.content_margin_top = 1
+		ready_style.content_margin_bottom = 1
+		caption.add_theme_stylebox_override("normal", ready_style)
+	var badge := Label.new()
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_color_override("font_color", Color("#ffdf69"))
+	var badge_style := flat(Color("#214849"), 14, GOLD)
+	badge_style.content_margin_left = 0
+	badge_style.content_margin_right = 0
+	badge_style.content_margin_top = 0
+	badge_style.content_margin_bottom = 0
+	badge.add_theme_stylebox_override("normal", badge_style)
+	hit.add_child(badge)
+	badge.anchor_left = 1.0
+	badge.anchor_right = 1.0
+	badge.offset_left = -39
+	badge.offset_right = -9
+	badge.offset_top = 97
+	badge.offset_bottom = 125
+	badge.text = plot_badge(plant)
+	badge.visible = not badge.text.is_empty()
+	plot_status.append({"slot":slot, "bar":bar, "caption":caption, "badge":badge})
 
 func plot_label(parent: Node, message: String, font_size: int, color: Color) -> Label:
 	var line := label(parent, message, font_size, color)
@@ -390,40 +491,139 @@ func plot_label(parent: Node, message: String, font_size: int, color: Color) -> 
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return line
 
-func nursery() -> void:
-	var banner := card(body)
-	var toolbar := stack(banner, false)
-	var info := stack(toolbar)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label(info, "Vivero Botánico", 25)
+func nursery_overview() -> void:
+	var overview := stack(body, false)
+	var rail := stack(overview)
+	rail.custom_minimum_size.x = 67
+	rail.add_theme_constant_override("separation", 4)
+	icon_button(rail, "missions", "Misiones", show_board, 22, 39)
+	icon_button(rail, "events", "Eventos", show_events, 22, 39)
+	icon_button(rail, "gift", "Regalo", show_gift, 22, 39)
+	icon_button(rail, "awards", "Logros", show_awards, 22, 39)
+
+	var middle := stack(overview)
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.alignment = BoxContainer.ALIGNMENT_CENTER
+	var sign := card(middle)
+	decorate(sign, Color("#62411fee"), Color("#d0a572"))
+	plot_label(sign, "Vivero Botánico", 20, CREAM)
 	var occupied: int = game.data.plants.filter(func(p): return p != null).size()
-	label(info, "%d de %d espacios ocupados" % [occupied, game.data.plants.size()], 14, MUTED)
-	var plant_button := action(toolbar, "+ Plantar", begin_planting, occupied < game.data.plants.size(), true)
-	plant_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var mission_text := "Misión diaria · Regá una planta"
-	if game.data.mission:
-		mission_text = "Misión diaria · Completada"
-	elif game.data.watered:
-		mission_text = "Misión diaria · Cobrar recompensa"
-	action(banner, mission_text, open_tab.bind(4))
+	plot_label(sign, "%d de %d espacios" % [occupied, game.data.plants.size()], 12, CREAM)
+
+	var side := stack(overview)
+	side.custom_minimum_size.x = 149
+	var mission := card(side, true)
+	decorate(mission, Color("#fae6c6"), Color("#c0843d"))
+	mission.add_theme_constant_override("separation", 3)
+	plot_label(mission, "Misión del día", 16, INK)
+	for entry in mission_lines():
+		label(mission, entry, 12, INK)
+	var claim := action(mission, "500 monedas · 10 gemas", show_board, true, true)
+	claim.add_theme_font_size_override("font_size", 11)
+	claim.custom_minimum_size.y = 30
+	for state in ["normal", "hover", "pressed"]:
+		var style := flat(Color("#b37628"), 9, Color("#e4c480"))
+		style.content_margin_left = 2
+		style.content_margin_right = 2
+		claim.add_theme_stylebox_override(state, style)
+	var event := action(side, "Evento especial\nMutaciones raras +30%" if game.festival_active() else "Evento especial\nPróximo festival", show_events)
+	event.custom_minimum_size.y = 53
+	event.add_theme_font_size_override("font_size", 13)
+	event.add_theme_stylebox_override("normal", flat(Color("#3a105b"), 12, Color("#d78fff")))
+
+func nursery() -> void:
+	nursery_overview()
 
 	for first in range(0, game.data.plants.size(), 2):
 		var platform := Control.new()
-		platform.custom_minimum_size.y = 224
+		platform.custom_minimum_size.y = 199
 		platform.mouse_filter = Control.MOUSE_FILTER_PASS
 		body.add_child(platform)
 		var table := picture(platform, table_art)
 		table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		table.offset_top = 128
+		table.offset_top = 113
 		table.stretch_mode = TextureRect.STRETCH_SCALE
 		var row := stack(platform, false)
 		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		row.offset_left = 12
-		row.offset_right = -12
+		row.offset_left = 36
+		row.offset_right = -36
 		bench_plot(row, first)
 		bench_plot(row, first + 1)
 		if detail_visible and selected in [first, first + 1]:
 			plant_details()
+
+func mission_lines() -> Array[String]:
+	var daily: Dictionary = game.data.daily
+	return [
+		"Regá 3 plantas  %d/3" % mini(3, daily.waters.size()),
+		"Hacé 1 cruce  %d/1" % mini(1, int(daily.crosses)),
+		"Vendé 2 plantas  %d/2" % mini(2, int(daily.sales)),
+	]
+
+func dashboard_dialog(title: String) -> VBoxContainer:
+	var popup := AcceptDialog.new()
+	popup.title = title
+	popup.min_size = Vector2i(300, 0)
+	popup.ok_button_text = "Cerrar"
+	popup.confirmed.connect(popup.queue_free)
+	popup.canceled.connect(popup.queue_free)
+	var form := stack(popup)
+	add_child(popup)
+	return form as VBoxContainer
+
+func show_board() -> void:
+	var form := dashboard_dialog("Misión del día")
+	for line in mission_lines():
+		label(form, line)
+	var popup := form.get_parent() as AcceptDialog
+	action(form, "Cobrada" if game.data.daily.board else "Cobrar 500 monedas y 10 gemas", func():
+		popup.hide()
+		popup.queue_free()
+		commit(game.claim_board(), "Recibiste la recompensa de la misión."),
+		game.board_ready() and not game.data.daily.board, true)
+	popup.popup_centered()
+
+func show_gift() -> void:
+	var form := dashboard_dialog("Recompensa diaria")
+	label(form, "Recibí una gema de juego cada día.")
+	var popup := form.get_parent() as AcceptDialog
+	action(form, "Cobrada" if game.data.daily.gift else "Recibir 1 gema", func():
+		popup.hide()
+		popup.queue_free()
+		commit(game.claim_daily_gift(), "Recibiste una gema."),
+		not game.data.daily.gift, true)
+	popup.popup_centered()
+
+func show_events() -> void:
+	var form := dashboard_dialog("Eventos del vivero")
+	label(form, "Festival de mutaciones raras", 21, GOLD)
+	var transition := (int(game.data.day) + 1) * 86400 + 21600
+	var remaining := clampi(transition - int(Time.get_unix_time_from_system()), 0, 86400)
+	var schedule := "%d h %02d min" % [remaining / 3600, (remaining % 3600) / 60]
+	if game.festival_active():
+		label(form, "+30% de probabilidad relativa de mutación rara en los cruces.
+Termina en " + schedule)
+	else:
+		label(form, "El próximo festival empieza en " + schedule + ".")
+	(form.get_parent() as AcceptDialog).popup_centered()
+
+func show_awards() -> void:
+	var form := dashboard_dialog("Logros")
+	label(form, "Variedades cultivadas · %d / 8" % mini(8, game.data.seen.size()))
+	label(form, "Plantas vendidas · %d / 20" % mini(20, int(game.data.sold)))
+	label(form, "Cruces descubiertos · %d / 5" % mini(5, game.data.discoveries.size()))
+	(form.get_parent() as AcceptDialog).popup_centered()
+
+func show_settings() -> void:
+	var form := dashboard_dialog("Ajustes")
+	var animation_toggle := CheckButton.new()
+	animation_toggle.text = "Animación de riego"
+	animation_toggle.button_pressed = game.data.animations
+	animation_toggle.toggled.connect(func(enabled):
+		game.data.animations = enabled
+		commit(true, "Guardaste los ajustes."))
+	form.add_child(animation_toggle)
+	(form.get_parent() as AcceptDialog).popup_centered()
 
 func plant_details() -> void:
 	var chosen = game.data.plants[selected]
@@ -463,6 +663,8 @@ func plant_details() -> void:
 	var ready := game.stage(chosen) == 3
 	care_action(actions, "Reproducir", open_tab.bind(2), Color("#714593"), ready)
 	care_action(actions, "Vender · %d" % game.value(chosen), func(): commit(game.sell(selected), "Vendiste la planta."), Color("#8a5711"), ready)
+	if not ready and game.data.gems > 0:
+		action(detail, "Acelerar 10 min · 1 gema", func(): commit(game.accelerate(selected), "Aceleraste el crecimiento."))
 	if ready and chosen.pot == "Cerámica":
 		action(detail, "Vender con maceta · %d" % game.value(chosen, true), func(): commit(game.sell(selected, true), "Vendiste la planta con su maceta."))
 
@@ -507,6 +709,8 @@ func show_fertilizer() -> void:
 func water_selected() -> void:
 	game.water(selected)
 	commit(true, "Regaste la planta.")
+	if not game.data.animations:
+		return
 	var plot := body.find_child("Bench%d" % selected, true, false)
 	if plot == null:
 		return

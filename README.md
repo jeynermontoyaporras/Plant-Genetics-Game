@@ -11,6 +11,10 @@ Prototipo jugable de gestión de un vivero tropical. Corre sin conexión en Godo
 
 La partida se guarda automáticamente. **Mercado** incluye una recompensa de anuncio simulada y una misión diaria de riego.
 
+## Panel del vivero
+
+El tablero diario sigue tres espacios regados, un cruce y dos ventas. Completarlo otorga 500 monedas y 10 gemas. El regalo diario da una gema. Cada gema reduce diez minutos del tiempo de crecimiento de una planta. El festival alterna días y aumenta la probabilidad relativa de mutación rara de 0,90 % a 1,17 % en cruces de juego. La misión introductoria del Mercado conserva su recompensa de 5 monedas.
+
 ## Pruebas
 
 Ejecutá estos comandos desde la carpeta del proyecto. La importación previa prepara los recursos gráficos.
