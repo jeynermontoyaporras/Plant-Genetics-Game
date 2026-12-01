@@ -6,7 +6,6 @@ const MUTED := Color("#abc4ae")
 const GOLD := Color("#e9ba66")
 const INK := Color("#382a1b")
 const GROUP_ICONS := {"philodendron":"♥","monstera":"✿","adenium":"❀","zz":"❧","cactus":"♠"}
-const PLANT_GROUPS := {"philodendron":"Filodendro", "monstera":"Monstera", "adenium":"Rosa del desierto", "zz":"Zamioculca", "cactus":"Cactus"}
 const RARITIES := {"common":"Común","uncommon":"Poco común","rare":"Rara","legendary":"Legendaria"}
 
 var game := State.new()
@@ -261,8 +260,6 @@ func tick() -> void:
 		return
 	for entry in plot_status:
 		var plant: Dictionary = game.data.plants[entry.slot]
-		entry.bar.value = growth(plant)
-		entry.caption.text = plot_caption(plant)
 		entry.badge.text = plot_badge(plant)
 		entry.badge.visible = not entry.badge.text.is_empty()
 	for watch in live:
@@ -362,14 +359,6 @@ func picture(parent: Control, texture: Texture2D) -> TextureRect:
 	parent.add_child(view)
 	return view
 
-func plot_caption(plant: Dictionary) -> String:
-	if game.stage(plant) == 3:
-		return "Lista para vender"
-	var seconds := ceili(plant.left)
-	if plant.water < 25:
-		return "Falta agua · %d:%02d" % [seconds / 60, seconds % 60]
-	return "%s · %d:%02d" % [stage_name(plant), seconds / 60, seconds % 60]
-
 func plot_badge(plant: Dictionary) -> String:
 	if plant.water < 25:
 		return "💧"
@@ -416,54 +405,35 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	hit.pressed.connect(show_plot.bind(slot))
 	row.add_child(hit)
 
-	if occupied:
-		var item := game.info(plant.id)
-		var size_px: int = [91, 115, 144, 166][game.stage(plant)]
-		var sprite := picture(hit, plant_art[item.group])
-		sprite.name = "Plant"
-		sprite.anchor_left = 0.5
-		sprite.anchor_right = 0.5
-		sprite.offset_left = -size_px / 2.0
-		sprite.offset_right = size_px / 2.0
-		sprite.offset_top = maxi(0, 132 - size_px)
-		sprite.offset_bottom = 132
-
-	var is_selected := detail_visible and slot == selected
-	var plaque := PanelContainer.new()
-	plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rim := flat(Color("#382518"), 13, Color("#ffe6a1") if is_selected else Color("#b68147"))
-	rim.set_border_width_all(2)
-	rim.content_margin_top = 5
-	rim.content_margin_bottom = 5
-	rim.shadow_color = Color("#2012089f")
-	rim.shadow_size = 3
-	plaque.add_theme_stylebox_override("panel", rim)
-	hit.add_child(plaque)
-	plaque.anchor_right = 1.0
-	plaque.offset_left = 5
-	plaque.offset_right = -5
-	plaque.offset_top = 113
-	var facts := stack(plaque)
-	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	facts.add_theme_constant_override("separation", 1)
 	if not occupied:
-		plot_label(facts, "+ Plantar", 18, GOLD)
-		plot_label(facts, "Espacio %d" % (slot + 1), 13, CREAM)
+		var empty_marker := Label.new()
+		empty_marker.text = "+"
+		empty_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		empty_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		empty_marker.add_theme_color_override("font_color", GOLD)
+		empty_marker.add_theme_font_size_override("font_size", 24)
+		empty_marker.add_theme_stylebox_override("normal", flat(Color("#262417cc"), 20, GOLD))
+		hit.add_child(empty_marker)
+		empty_marker.anchor_left = 0.5
+		empty_marker.anchor_right = 0.5
+		empty_marker.offset_left = -21
+		empty_marker.offset_right = 21
+		empty_marker.offset_top = 104
+		empty_marker.offset_bottom = 146
 		return
+
 	var item := game.info(plant.id)
-	plot_label(facts, PLANT_GROUPS[item.group], 17, CREAM)
-	plot_label(facts, item.name, 12, CREAM)
-	var rarity: int = {"common":1, "uncommon":2, "rare":4, "legendary":5}.get(item.proposed_rarity, 1)
-	var stars := plot_label(facts, "★".repeat(rarity) + "☆".repeat(5 - rarity), 13, GOLD)
-	stars.tooltip_text = RARITIES[item.proposed_rarity]
-	var bar := meter(facts, Color("#203523"), Color("#86cf3e"), 6)
-	bar.value = growth(plant)
-	var caption := plot_label(facts, plot_caption(plant), 12, CREAM)
-	if game.stage(plant) == 3:
-		var ready_style := flat(Color("#1d6633"), 5, Color("#57a751"))
-		ready_style.content_margin_top = 1
-		ready_style.content_margin_bottom = 1
-		caption.add_theme_stylebox_override("normal", ready_style)
+	var size_px: int = [96, 120, 145, 162][game.stage(plant)]
+	var sprite := picture(hit, plant_art[item.group])
+	sprite.name = "Plant"
+	sprite.anchor_left = 0.5
+	sprite.anchor_right = 0.5
+	sprite.offset_left = -size_px / 2.0
+	sprite.offset_right = size_px / 2.0
+	sprite.offset_top = maxi(0, 151 - size_px)
+	sprite.offset_bottom = 151
+
 	var badge := Label.new()
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -478,13 +448,13 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	hit.add_child(badge)
 	badge.anchor_left = 1.0
 	badge.anchor_right = 1.0
-	badge.offset_left = -39
-	badge.offset_right = -9
+	badge.offset_left = -48
+	badge.offset_right = -18
 	badge.offset_top = 97
 	badge.offset_bottom = 125
 	badge.text = plot_badge(plant)
 	badge.visible = not badge.text.is_empty()
-	plot_status.append({"slot":slot, "bar":bar, "caption":caption, "badge":badge})
+	plot_status.append({"slot":slot, "badge":badge})
 
 func plot_label(parent: Node, message: String, font_size: int, color: Color) -> Label:
 	var line := label(parent, message, font_size, color)

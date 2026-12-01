@@ -67,6 +67,8 @@ func verify() -> void:
 	var plot: Button = screen.body.find_child("Bench0", true, false)
 	ok = screen.tab == 0 and screen.game.count("philodendron_1") == 0 and plot != null and ok
 	ok = plot.get_node("Plant").texture != null and ok
+	for child in plot.get_children():
+		ok = not child is PanelContainer and ok
 	screen.selected = 1
 	plot.pressed.emit()
 	ok = screen.selected == 0 and ok
