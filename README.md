@@ -6,7 +6,7 @@ Prototipo jugable de gestión de un vivero tropical. Corre sin conexión en Godo
 
 1. Abrí `project.godot` en Godot y presioná **F5**.
 2. En **Tienda**, comprá un esqueje de filodendro verde por 10 monedas.
-3. La compra se planta en un espacio libre y abre el vivero. Tocá la planta sobre la mesa y usá **Regar**. En cinco minutos llega a adulta.
+3. La compra se planta en un espacio libre y abre su ficha en el vivero. Deslizá hacia arriba para recorrer las mesas de dos espacios. El vivero se amplía de 4 a 8, 16, 32 y 64 espacios al subir de nivel. Tocá la planta sobre la mesa y usá **Regar**. En cinco minutos llega a adulta.
 4. Vendelo por 25 monedas, o entregá la primera planta adulta en **Mercado** por 33. Usá **Genética** para reproducir plantas adultas y **Colección** para consultar el catálogo y tus cruces.
 
 La partida se guarda automáticamente. **Mercado** incluye una recompensa de anuncio simulada y una misión diaria de riego.

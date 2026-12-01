@@ -32,6 +32,7 @@ func pointer(position: Vector2, pressed: bool) -> InputEventMouseButton:
 	return event
 
 func swipe_over(control: Button, screen: Control) -> bool:
+	var start_scroll: int = screen.scroll.scroll_vertical
 	# The headless display exposes native ScrollContainer touch handling via emulation.
 	Input.emulate_touch_from_mouse = true
 	var start := control.get_global_rect().get_center()
@@ -43,7 +44,7 @@ func swipe_over(control: Button, screen: Control) -> bool:
 	root.push_input(drag, true)
 	root.push_input(pointer(drag.position, false), true)
 	Input.emulate_touch_from_mouse = false
-	return screen.scroll.scroll_vertical > 0 and screen.game.data.coins == 100
+	return screen.scroll.scroll_vertical > start_scroll
 
 func verify() -> void:
 	var screen = SCENE.instantiate()
@@ -55,11 +56,11 @@ func verify() -> void:
 	for slot in [2, 3]:
 		var starter: Node = screen.body.find_child("Bench%d" % slot, true, false)
 		ok = starter != null and starter.get_node("Plant").texture != null and ok
-	ok = press(screen.body, "Ir a la tienda") and ok
+	ok = press(screen.body, "+ Plantar") and ok
 	await process_frame
 	await process_frame
 	var buy_button := button(screen.body, "Comprar y plantar · 10 monedas")
-	ok = buy_button != null and swipe_over(buy_button, screen) and ok
+	ok = buy_button != null and swipe_over(buy_button, screen) and screen.game.data.coins == 100 and ok
 	ok = not screen.scroll.get_v_scroll_bar().visible and ok
 	ok = press(screen.body, "Comprar y plantar · 10 monedas") and ok
 	var plot: Button = screen.body.find_child("Bench0", true, false)
@@ -92,6 +93,25 @@ func verify() -> void:
 	screen.tick()
 	ok = press(screen.body, "Vender · 25") and ok
 	ok = screen.game.data.coins == 120 and screen.game.data.plants[0] == null and ok
+	screen.game.data.xp = 30
+	screen.game.sync_slots()
+	screen.render(true)
+	ok = screen.body.find_child("Bench7", true, false) != null and ok
+	screen.game.data.xp = 650
+	screen.game.sync_slots()
+	screen.game.add("adenium_1", 1)
+	ok = screen.game.plant(63, "adenium_1") and ok
+	screen.render(true)
+	await process_frame
+	await process_frame
+	var first_plot: Button = screen.body.find_child("Bench0", true, false)
+	ok = swipe_over(first_plot, screen) and screen.selected == 0 and ok
+	var last_plot: Button = screen.body.find_child("Bench63", true, false)
+	ok = last_plot != null and last_plot.get_node("Plant").texture != null and ok
+	screen.scroll.ensure_control_visible(last_plot)
+	ok = screen.scroll.scroll_vertical > 1000 and ok
+	last_plot.pressed.emit()
+	ok = screen.selected == 63 and press(screen.body, "Regar") and ok
 	screen.queue_free()
 	await process_frame
 	for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:

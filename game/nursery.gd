@@ -6,7 +6,7 @@ const MUTED := Color("#abc4ae")
 const GOLD := Color("#e9ba66")
 const INK := Color("#382a1b")
 const GROUP_ICONS := {"philodendron":"♥","monstera":"✿","adenium":"❀","zz":"❧","cactus":"♠"}
-const BENCHES := [Vector2(0.27, 0.43), Vector2(0.72, 0.43), Vector2(0.24, 0.73), Vector2(0.75, 0.73)]
+const PLANT_GROUPS := {"philodendron":"Filodendro", "monstera":"Monstera", "adenium":"Rosa del desierto", "zz":"Zamioculca", "cactus":"Cactus"}
 const RARITIES := {"common":"Común","uncommon":"Poco común","rare":"Rara","legendary":"Legendaria"}
 
 var game := State.new()
@@ -29,7 +29,11 @@ var checkpoint := 0
 var stages: Array[int] = []
 var hero: Texture2D
 var plant_art: Dictionary = {}
-var water_markers: Dictionary = {}
+var table_art: Texture2D
+var greenhouse: TextureRect
+var detail_visible := false
+var care_panel: Control
+var plot_status: Array[Dictionary] = []
 var paused := false
 
 func _ready() -> void:
@@ -38,6 +42,7 @@ func _ready() -> void:
 	last_tick = Time.get_ticks_msec()
 	if ResourceLoader.exists("res://art/greenhouse.jpg"):
 		hero = load("res://art/greenhouse.jpg")
+	table_art = load("res://art/display-table.png")
 	for group in State.GROUPS:
 		plant_art[group] = load("res://art/plants/%s.png" % group)
 	build_shell()
@@ -124,6 +129,14 @@ func build_shell() -> void:
 	back.add_theme_stylebox_override("panel", flat(Color("#0b1c17"), 0))
 	add_child(back)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	greenhouse = picture(self, hero)
+	greenhouse.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	greenhouse.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var shade := ColorRect.new()
+	shade.color = Color(0.04, 0.10, 0.08, 0.19)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	greenhouse.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margins := MarginContainer.new()
 	add_child(margins)
 	margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -189,8 +202,10 @@ func tick() -> void:
 	if game.data.day != previous_day or (tab in [0, 2, 4] and stages != plant_stages()):
 		render()
 		return
-	for slot in water_markers:
-		water_markers[slot].visible = game.data.plants[slot].water < 25
+	for entry in plot_status:
+		var plant: Dictionary = game.data.plants[entry.slot]
+		entry.bar.value = growth(plant)
+		entry.caption.text = plot_caption(plant)
 	for watch in live:
 		var p: Dictionary = game.data.plants[watch.slot]
 		if game.stage(p) != watch.stage:
@@ -211,7 +226,9 @@ func render(reset_scroll := false) -> void:
 		body.remove_child(child)
 		child.queue_free()
 	live.clear()
-	water_markers.clear()
+	plot_status.clear()
+	care_panel = null
+	greenhouse.visible = tab == 0
 	stages = plant_stages()
 	coins.text = "● %s" % int(game.data.coins)
 	coins.tooltip_text = "Monedas virtuales"
@@ -279,99 +296,139 @@ func picture(parent: Control, texture: Texture2D) -> TextureRect:
 	parent.add_child(view)
 	return view
 
-func bench_plot(frame: Control, slot: int, anchor: Vector2) -> void:
-	var p = game.data.plants[slot]
-	var title := "+  Espacio %d" % (slot + 1)
-	var item: Dictionary
-	var size_px := 0
-	if p != null:
-		item = game.info(p.id)
-		title = item.name
-		size_px = [58, 87, 117, 150][game.stage(p)]
+func plot_caption(plant: Dictionary) -> String:
+	if game.stage(plant) == 3:
+		return "Lista para vender"
+	var seconds := ceili(plant.left)
+	if plant.water < 25:
+		return "Falta agua · %d:%02d" % [seconds / 60, seconds % 60]
+	return "%s · %d:%02d" % [stage_name(plant), seconds / 60, seconds % 60]
+
+func show_plot(slot: int) -> void:
+	selected = slot
+	detail_visible = true
+	render()
+	reveal_care_panel()
+
+func reveal_care_panel() -> void:
+	if care_panel != null:
+		var panel := care_panel
+		await get_tree().process_frame
+		if is_instance_valid(panel) and panel == care_panel and tab == 0:
+			scroll.ensure_control_visible(panel)
+
+func begin_planting() -> void:
+	var first_empty: int = game.data.plants.find(null)
+	if first_empty < 0:
+		return
+	for id in game.data.stock:
+		if game.count(id) > 0 and not game.info(id).is_empty():
+			show_plot(first_empty)
+			return
+	shop_mode = 0
+	open_tab(1)
+
+func bench_plot(row: BoxContainer, slot: int) -> void:
+	var plant = game.data.plants[slot]
+	var occupied: bool = plant != null
 	var hit := Button.new()
 	hit.name = "Bench%d" % slot
 	hit.mouse_filter = Control.MOUSE_FILTER_PASS
-	hit.tooltip_text = title
-	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	hit.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-	hit.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	hit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hit.custom_minimum_size.y = 224
+	hit.tooltip_text = game.info(plant.id).name if occupied else "Plantar en el espacio %d" % (slot + 1)
+	for style_name in ["normal", "hover", "pressed"]:
+		hit.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
 	hit.add_theme_stylebox_override("focus", flat(Color.TRANSPARENT, 14, GOLD))
-	hit.pressed.connect(func(): selected = slot; render())
-	frame.add_child(hit)
-	hit.anchor_left = anchor.x
-	hit.anchor_right = anchor.x
-	hit.anchor_top = anchor.y
-	hit.anchor_bottom = anchor.y
-	hit.offset_left = -58
-	hit.offset_right = 58
-	hit.offset_top = -maxi(20, size_px)
-	hit.offset_bottom = 32
-	if p != null:
-		if slot == selected:
-			var ring := Panel.new()
-			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var rim := flat(Color("#f7ce512f"), 17, Color("#ffe39b"))
-			rim.set_border_width_all(2)
-			rim.shadow_color = Color("#ffba43ad")
-			rim.shadow_size = 5
-			ring.add_theme_stylebox_override("panel", rim)
-			ring.position = Vector2(17, size_px - 23)
-			ring.size = Vector2(82, 24)
-			hit.add_child(ring)
+	hit.pressed.connect(show_plot.bind(slot))
+	row.add_child(hit)
+
+	if occupied:
+		var item := game.info(plant.id)
+		var size_px: int = [76, 103, 126, 148][game.stage(plant)]
 		var sprite := picture(hit, plant_art[item.group])
 		sprite.name = "Plant"
-		sprite.position = Vector2((116 - size_px) / 2.0, 0)
-		sprite.size = Vector2(size_px, size_px)
-		var dry_marker := label(hit, "Falta agua", 12, CREAM)
-		dry_marker.position = Vector2(52, 8)
-		dry_marker.add_theme_color_override("font_outline_color", Color("#18314a"))
-		dry_marker.add_theme_constant_override("outline_size", 5)
-		dry_marker.visible = p.water < 25
-		water_markers[slot] = dry_marker
-		if slot != selected:
-			return
-	var badge := Label.new()
-	badge.text = title
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_color_override("font_color", GOLD if selected == slot else CREAM)
-	badge.add_theme_font_size_override("font_size", 13)
-	var background := PanelContainer.new()
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	background.add_theme_stylebox_override("panel", flat(Color("#15271de9"), 12, GOLD if selected == slot else Color("#ac8a57")))
-	hit.add_child(background)
-	background.anchor_top = 1.0
-	background.anchor_bottom = 1.0
-	background.anchor_right = 1.0
-	background.offset_top = -30
-	background.add_child(badge)
+		sprite.anchor_left = 0.5
+		sprite.anchor_right = 0.5
+		sprite.offset_left = -size_px / 2.0
+		sprite.offset_right = size_px / 2.0
+		sprite.offset_top = 150 - size_px
+		sprite.offset_bottom = 150
+
+	var is_selected := detail_visible and slot == selected
+	var plaque := PanelContainer.new()
+	plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rim := flat(Color("#382518"), 13, Color("#ffe6a1") if is_selected else Color("#b68147"))
+	rim.set_border_width_all(2)
+	rim.shadow_color = Color("#2012089f")
+	rim.shadow_size = 3
+	plaque.add_theme_stylebox_override("panel", rim)
+	hit.add_child(plaque)
+	plaque.anchor_right = 1.0
+	plaque.offset_left = 5
+	plaque.offset_right = -5
+	plaque.offset_top = 137
+	var facts := stack(plaque)
+	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	facts.add_theme_constant_override("separation", 2)
+	if not occupied:
+		plot_label(facts, "+ Plantar", 18, GOLD)
+		plot_label(facts, "Espacio %d" % (slot + 1), 13, CREAM)
+		return
+	var item := game.info(plant.id)
+	plot_label(facts, PLANT_GROUPS[item.group], 17, CREAM)
+	plot_label(facts, item.name, 13, GOLD)
+	var bar := meter(facts, Color("#203523"), Color("#86cf3e"), 6)
+	bar.value = growth(plant)
+	var caption := plot_label(facts, plot_caption(plant), 12, CREAM)
+	plot_status.append({"slot":slot, "bar":bar, "caption":caption})
+
+func plot_label(parent: Node, message: String, font_size: int, color: Color) -> Label:
+	var line := label(parent, message, font_size, color)
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return line
 
 func nursery() -> void:
-	var heading_row := stack(body, false)
-	var title := label(heading_row, "Mi vivero", 27)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var banner := card(body)
+	var toolbar := stack(banner, false)
+	var info := stack(toolbar)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label(info, "Vivero Botánico", 25)
 	var occupied: int = game.data.plants.filter(func(p): return p != null).size()
-	var count_label := label(heading_row, "%d/%d espacios" % [occupied, game.data.plants.size()], 14, MUTED)
-	count_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var frame := Control.new()
-	frame.custom_minimum_size.y = 358
-	frame.clip_contents = true
-	frame.mouse_filter = Control.MOUSE_FILTER_PASS
-	body.add_child(frame)
-	var art := picture(frame, hero)
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var first := selected - selected % 4
-	for slot in range(first, mini(first + 4, game.data.plants.size())):
-		bench_plot(frame, slot, BENCHES[slot - first])
-	if game.data.plants.size() > 4:
-		var pages := stack(body, false)
-		action(pages, "← Espacios", func(): selected = first - 4; render(), first > 0)
-		action(pages, "Espacios →", func(): selected = first + 4; render(), first + 4 < game.data.plants.size())
+	label(info, "%d de %d espacios ocupados" % [occupied, game.data.plants.size()], 14, MUTED)
+	var plant_button := action(toolbar, "+ Plantar", begin_planting, occupied < game.data.plants.size(), true)
+	plant_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var mission_text := "Misión diaria · Regá una planta"
+	if game.data.mission:
+		mission_text = "Misión diaria · Completada"
+	elif game.data.watered:
+		mission_text = "Misión diaria · Cobrar recompensa"
+	action(banner, mission_text, open_tab.bind(4))
+
+	for first in range(0, game.data.plants.size(), 2):
+		var platform := Control.new()
+		platform.custom_minimum_size.y = 224
+		platform.mouse_filter = Control.MOUSE_FILTER_PASS
+		body.add_child(platform)
+		var table := picture(platform, table_art)
+		table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		table.offset_top = 128
+		table.stretch_mode = TextureRect.STRETCH_SCALE
+		var row := stack(platform, false)
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 12
+		row.offset_right = -12
+		bench_plot(row, first)
+		bench_plot(row, first + 1)
+		if detail_visible and selected in [first, first + 1]:
+			plant_details()
+
+func plant_details() -> void:
 	var chosen = game.data.plants[selected]
 	var detail := card(body, chosen != null)
+	care_panel = detail.get_parent() as Control
 	if chosen == null:
 		label(detail, "Espacio %02d" % (selected + 1), 22)
 		var available := false
@@ -390,7 +447,12 @@ func nursery() -> void:
 	var facts := stack(summary) as VBoxContainer
 	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	facts.add_theme_constant_override("separation", 3)
-	label(facts, str(item.name), 23, INK)
+	var title_row := stack(facts, false)
+	var title := label(title_row, str(item.name), 23, INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var close := action(title_row, "×", func(): detail_visible = false; render())
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close.tooltip_text = "Cerrar ficha"
 	label(facts, "%s · %s" % [item.species, RARITIES[item.proposed_rarity]], 13, Color("#70502b"))
 	watch_plant(facts, selected, chosen)
 	var actions := stack(detail, false)
@@ -520,10 +582,11 @@ func buy_from_shop(id: String, title: String) -> void:
 	if game.catalog.has(id):
 		var space: int = selected if game.data.plants[selected] == null else game.data.plants.find(null)
 		if space >= 0 and game.plant(space, id):
-			selected = space
 			tab = 0
-			scroll.scroll_vertical = 0
+			selected = space
+			detail_visible = true
 			commit(true, "Compraste y plantaste %s." % title)
+			reveal_care_panel()
 			return
 		commit(true, "%s quedó en inventario. Liberá un espacio para plantar." % title)
 		return
