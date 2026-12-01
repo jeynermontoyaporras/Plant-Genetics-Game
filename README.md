@@ -24,13 +24,13 @@ godot --headless --path . --script tests/interface.gd
 ## Exportar para Android
 
 1. Instalá las plantillas de exportación para tu versión exacta de Godot desde **Editor → Administrar plantillas de exportación**.
-2. Instalá el JDK y el SDK de Android compatibles con esa versión de Godot. Configurá **Java SDK Path** y **Android SDK Path** en **Editor → Ajustes del editor → Exportación → Android**. El SDK debe incluir las herramientas de plataforma y compilación que pide Godot.
+2. Instalá un JDK completo con `javac` (se usó JDK 17) y el SDK de Android con Platform-Tools, la plataforma API 36 y Build-Tools 36.1.0. Configurá **Java SDK Path** y **Android SDK Path** en **Editor → Ajustes del editor → Exportación → Android**.
 3. Abrí **Proyecto → Exportar**, elegí **Android APK** y exportá con depuración para probar en un celular. La ruta sugerida es `build/plant-genetics-tycoon.apk`.
 4. Para **Android AAB**, instalá la plantilla de compilación de Android desde el menú **Proyecto** y configurá una clave de firma de lanzamiento local. Elegí el preset **Android AAB** y exportá sin depuración. Confirmá el identificador de paquete antes de publicar. Mantené la clave y sus contraseñas fuera del repositorio.
 
 Consultá los requisitos de instalación para tu versión de Godot. [Exportar para Android](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html)
 
-En este entorno Godot rechazó ambos intentos de exportación porque faltan las plantillas y el SDK de Android. La prueba en un dispositivo queda pendiente.
+El APK de depuración está destinado a instalación directa. El AAB requiere una firma de lanzamiento para subirlo a Google Play. Probá el juego en un dispositivo Android antes de publicarlo.
 
 ## Decisiones del prototipo
 
