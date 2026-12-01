@@ -265,7 +265,7 @@ func meter(parent: Node, track: Color, fill: Color, height: int) -> ProgressBar:
 	return bar
 
 func watch_plant(parent: Node, slot: int, p: Dictionary) -> void:
-	var status := label(parent, plant_status(p), 14, INK)
+	var status := label(parent, plant_status(p), 13, INK)
 	var bar := meter(parent, Color("#dac49a"), Color("#537e2d"), 9)
 	bar.value = growth(p)
 	live.append({"slot":slot,"label":status,"stage":game.stage(p),"bar":bar})
@@ -356,7 +356,7 @@ func nursery() -> void:
 	count_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var frame := Control.new()
-	frame.custom_minimum_size.y = 386
+	frame.custom_minimum_size.y = 358
 	frame.clip_contents = true
 	frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	body.add_child(frame)
