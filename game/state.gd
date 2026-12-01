@@ -274,7 +274,23 @@ func usable(candidate: Variant) -> bool:
 				return false
 	return true
 
+func add_starter_plants() -> void:
+	var starters := ["philodendron_1", "adenium_1"]
+	var starting_xp: int = data.xp
+	for index in range(starters.size()):
+		var id: String = starters[index]
+		var slot := index + 2
+		if data.plants[slot] != null:
+			continue
+		add(id, 1)
+		if plant(slot, id):
+			var seedling: Dictionary = data.plants[slot]
+			seedling.left = seedling.total * 0.62
+	data.xp = starting_xp
+
 func load_game(now := int(Time.get_unix_time_from_system())) -> void:
+	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".bak"):
+		add_starter_plants()
 	for candidate in [path, path + ".bak"]:
 		if not FileAccess.file_exists(candidate):
 			continue

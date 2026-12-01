@@ -51,6 +51,10 @@ func verify() -> void:
 	root.add_child(screen)
 	await process_frame
 	var ok: bool = screen.hero != null and screen.game.data.coins == 100
+	ok = screen.game.data.xp == 0 and screen.game.data.plants[0] == null and ok
+	for slot in [2, 3]:
+		var starter: Node = screen.body.find_child("Bench%d" % slot, true, false)
+		ok = starter != null and starter.get_node("Plant").texture != null and ok
 	ok = press(screen.body, "Ir a la tienda") and ok
 	await process_frame
 	await process_frame
@@ -65,6 +69,13 @@ func verify() -> void:
 	plot.pressed.emit()
 	ok = screen.selected == 0 and ok
 	ok = press(screen.body, "Regar") and ok
+	screen.game.add("Crecimiento", 1)
+	ok = press(screen.body, "Fertilizar") and ok
+	var fertilizer_popup: Node = screen.get_child(screen.get_child_count() - 1)
+	ok = fertilizer_popup is ConfirmationDialog and fertilizer_popup.visible and ok
+	fertilizer_popup.hide()
+	fertilizer_popup.confirmed.emit()
+	ok = screen.game.count("Crecimiento") == 0 and ok
 	ok = press(screen.body, "Trasplantar") and ok
 	var popup := screen.get_child(screen.get_child_count() - 1)
 	ok = popup is ConfirmationDialog and popup.visible and ok

@@ -34,7 +34,7 @@ El APK de depuración está destinado a instalación directa. El AAB requiere un
 
 ## Decisiones del prototipo
 
-- `catalog.json` conserva las 20 variedades y sus precios y tiempos originales. El jugador empieza con 100 monedas y cuatro espacios. La bandeja inicial y la mezcla básica son gratuitas.
+- `catalog.json` conserva las 20 variedades y sus precios y tiempos originales. Una partida nueva empieza con 100 monedas, un filodendro y un adenio en etapa de brote y dos mesas libres. La bandeja inicial y la mezcla básica son gratuitas.
 - Umbrales propuestos de nivel: 0, 30, 100, 280 y 650 XP. Plantar da 2 XP, vender da 8, reproducir da 5 y descubrir un híbrido da 15. Los espacios se duplican en cada nivel. La rareza se desbloquea de común a legendaria entre los primeros cuatro niveles.
 - Se permite una aplicación de fertilizante por etapa. El abono de floración aumenta del 20 % al 40 % la probabilidad de flor doble en un cruce de adenios. Los tamaños de maceta se registran y tienen el mismo precio. El sustrato usa una o dos porciones y su drenaje inicial determina el valor de nutrientes. Las macetas vuelven al inventario al vender, salvo si se elige vender la cerámica con la planta.
 - Cada planta adulta permite una reproducción asexual o una participación en un cruce de adenios. La reproducción asexual conserva la variedad en esta fase y cuesta el 55 % del valor de venta, con mínimo de 4 monedas. El cruce cuesta el 45 % de la suma de ambos valores, con mínimo de 12. Los híbridos parten de 50 monedas y aplican los multiplicadores de rareza de la especificación.
