@@ -1,0 +1,207 @@
+{
+  "currency": "virtual_coins",
+  "initial_coins": 100,
+  "initial_slots": 4,
+  "plants": [
+    {
+      "id": "monstera_1",
+      "group": "monstera",
+      "species": "Monstera deliciosa",
+      "name": "Deliciosa verde",
+      "buy": 30,
+      "sell": 75,
+      "growth_minutes": 30,
+      "proposed_rarity": "common"
+    },
+    {
+      "id": "monstera_2",
+      "group": "monstera",
+      "species": "Monstera deliciosa",
+      "name": "Thai Constellation",
+      "buy": 100,
+      "sell": 250,
+      "growth_minutes": 180,
+      "proposed_rarity": "uncommon"
+    },
+    {
+      "id": "monstera_3",
+      "group": "monstera",
+      "species": "Monstera deliciosa",
+      "name": "Aurea",
+      "buy": 160,
+      "sell": 400,
+      "growth_minutes": 360,
+      "proposed_rarity": "rare"
+    },
+    {
+      "id": "monstera_4",
+      "group": "monstera",
+      "species": "Monstera deliciosa",
+      "name": "Albo",
+      "buy": 240,
+      "sell": 600,
+      "growth_minutes": 720,
+      "proposed_rarity": "legendary"
+    },
+    {
+      "id": "adenium_1",
+      "group": "adenium",
+      "species": "Adenium obesum",
+      "name": "Rosada",
+      "buy": 20,
+      "sell": 50,
+      "growth_minutes": 20,
+      "proposed_rarity": "common"
+    },
+    {
+      "id": "adenium_2",
+      "group": "adenium",
+      "species": "Adenium obesum",
+      "name": "Blanca",
+      "buy": 50,
+      "sell": 125,
+      "growth_minutes": 60,
+      "proposed_rarity": "uncommon"
+    },
+    {
+      "id": "adenium_3",
+      "group": "adenium",
+      "species": "Adenium obesum",
+      "name": "Roja intensa",
+      "buy": 100,
+      "sell": 250,
+      "growth_minutes": 180,
+      "proposed_rarity": "rare"
+    },
+    {
+      "id": "adenium_4",
+      "group": "adenium",
+      "species": "Adenium obesum",
+      "name": "Doble púrpura",
+      "buy": 200,
+      "sell": 500,
+      "growth_minutes": 480,
+      "proposed_rarity": "legendary"
+    },
+    {
+      "id": "zz_1",
+      "group": "zz",
+      "species": "Zamioculcas zamiifolia",
+      "name": "Verde",
+      "buy": 25,
+      "sell": 65,
+      "growth_minutes": 60,
+      "proposed_rarity": "common"
+    },
+    {
+      "id": "zz_2",
+      "group": "zz",
+      "species": "Zamioculcas zamiifolia",
+      "name": "Zenzi",
+      "buy": 60,
+      "sell": 150,
+      "growth_minutes": 180,
+      "proposed_rarity": "uncommon"
+    },
+    {
+      "id": "zz_3",
+      "group": "zz",
+      "species": "Zamioculcas zamiifolia",
+      "name": "Raven",
+      "buy": 120,
+      "sell": 300,
+      "growth_minutes": 360,
+      "proposed_rarity": "rare"
+    },
+    {
+      "id": "zz_4",
+      "group": "zz",
+      "species": "Zamioculcas zamiifolia",
+      "name": "Variegada",
+      "buy": 220,
+      "sell": 550,
+      "growth_minutes": 720,
+      "proposed_rarity": "legendary"
+    },
+    {
+      "id": "philodendron_1",
+      "group": "philodendron",
+      "species": "Philodendron hederaceum",
+      "name": "Verde",
+      "buy": 10,
+      "sell": 25,
+      "growth_minutes": 5,
+      "proposed_rarity": "common"
+    },
+    {
+      "id": "philodendron_2",
+      "group": "philodendron",
+      "species": "Philodendron hederaceum",
+      "name": "Brasil",
+      "buy": 25,
+      "sell": 65,
+      "growth_minutes": 15,
+      "proposed_rarity": "uncommon"
+    },
+    {
+      "id": "philodendron_3",
+      "group": "philodendron",
+      "species": "Philodendron hederaceum",
+      "name": "Lemon Lime",
+      "buy": 50,
+      "sell": 125,
+      "growth_minutes": 30,
+      "proposed_rarity": "rare"
+    },
+    {
+      "id": "philodendron_4",
+      "group": "philodendron",
+      "species": "Philodendron hederaceum",
+      "name": "Rio",
+      "buy": 100,
+      "sell": 250,
+      "growth_minutes": 120,
+      "proposed_rarity": "legendary"
+    },
+    {
+      "id": "cactus_1",
+      "group": "cactus",
+      "species": "Mammillaria elongata",
+      "name": "Dorado",
+      "buy": 15,
+      "sell": 40,
+      "growth_minutes": 15,
+      "proposed_rarity": "common"
+    },
+    {
+      "id": "cactus_2",
+      "group": "cactus",
+      "species": "Mammillaria elongata",
+      "name": "Copper King",
+      "buy": 40,
+      "sell": 100,
+      "growth_minutes": 45,
+      "proposed_rarity": "uncommon"
+    },
+    {
+      "id": "cactus_3",
+      "group": "cactus",
+      "species": "Mammillaria elongata",
+      "name": "Cristata",
+      "buy": 90,
+      "sell": 225,
+      "growth_minutes": 120,
+      "proposed_rarity": "rare"
+    },
+    {
+      "id": "cactus_4",
+      "group": "cactus",
+      "species": "Mammillaria elongata",
+      "name": "Cristata cobriza",
+      "buy": 150,
+      "sell": 375,
+      "growth_minutes": 300,
+      "proposed_rarity": "legendary"
+    }
+  ]
+}

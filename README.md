@@ -1,0 +1,44 @@
+# Plant Genetics Tycoon
+
+Prototipo jugable de gestión de un vivero tropical. Corre sin conexión en Godot 4.7.2 y la interfaz está diseñada para pantalla vertical.
+
+## Cómo jugar
+
+1. Abrí `project.godot` en Godot y presioná **F5**.
+2. En **Tienda**, comprá un esqueje de filodendro verde por 10 monedas.
+3. Volvé a **Vivero**, elegí un espacio y plantá. Regá con el botón **Regar**. En cinco minutos llega a adulta.
+4. Vendelo por 25 monedas, o entregá la primera planta adulta en **Mercado** por 33. Usá **Genética** para reproducir plantas adultas y **Colección** para consultar el catálogo y tus cruces.
+
+La partida se guarda automáticamente. **Mercado** incluye una recompensa de anuncio simulada y una misión diaria de riego.
+
+## Pruebas
+
+Ejecutá estos comandos desde la carpeta del proyecto. La importación previa prepara los recursos gráficos.
+
+```sh
+godot --headless --editor --path . --import
+godot --headless --path . --script tests/prototype.gd
+godot --headless --path . --script tests/interface.gd
+```
+
+## Exportar para Android
+
+1. Instalá las plantillas de exportación para tu versión exacta de Godot desde **Editor → Administrar plantillas de exportación**.
+2. Instalá el JDK y el SDK de Android compatibles con esa versión de Godot. Configurá **Java SDK Path** y **Android SDK Path** en **Editor → Ajustes del editor → Exportación → Android**. El SDK debe incluir las herramientas de plataforma y compilación que pide Godot.
+3. Abrí **Proyecto → Exportar**, elegí **Android APK** y exportá con depuración para probar en un celular. La ruta sugerida es `build/plant-genetics-tycoon.apk`.
+4. Para **Android AAB**, instalá la plantilla de compilación de Android desde el menú **Proyecto** y configurá una clave de firma de lanzamiento local. Elegí el preset **Android AAB** y exportá sin depuración. Confirmá el identificador de paquete antes de publicar. Mantené la clave y sus contraseñas fuera del repositorio.
+
+Consultá los requisitos de instalación para tu versión de Godot. [Exportar para Android](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html)
+
+En este entorno Godot rechazó ambos intentos de exportación porque faltan las plantillas y el SDK de Android. La prueba en un dispositivo queda pendiente.
+
+## Decisiones del prototipo
+
+- `catalog.json` conserva las 20 variedades y sus precios y tiempos originales. El jugador empieza con 100 monedas y cuatro espacios. La bandeja inicial y la mezcla básica son gratuitas.
+- Umbrales propuestos de nivel: 0, 30, 100, 280 y 650 XP. Plantar da 2 XP, vender da 8, reproducir da 5 y descubrir un híbrido da 15. Los espacios se duplican en cada nivel. La rareza se desbloquea de común a legendaria entre los primeros cuatro niveles.
+- Se permite una aplicación de fertilizante por etapa. El abono de floración aumenta del 20 % al 40 % la probabilidad de flor doble en un cruce de adenios. Los tamaños de maceta se registran y tienen el mismo precio. El sustrato usa una o dos porciones y su drenaje inicial determina el valor de nutrientes. Las macetas vuelven al inventario al vender, salvo si se elige vender la cerámica con la planta.
+- Cada planta adulta permite una reproducción asexual o una participación en un cruce de adenios. La reproducción asexual conserva la variedad en esta fase y cuesta el 55 % del valor de venta, con mínimo de 4 monedas. El cruce cuesta el 45 % de la suma de ambos valores, con mínimo de 12. Los híbridos parten de 50 monedas y aplican los multiplicadores de rareza de la especificación.
+- El pedido introductorio paga 8 monedas adicionales una sola vez. La misión de riego paga 5 monedas diarias. El abono simulado se puede reclamar una vez al día. El día cambia a medianoche en Costa Rica.
+- La partida en formato JSON v1 usa reemplazo del archivo y respaldo recuperable. El tiempo offline se limita a ocho horas por regreso. Un reloj atrasado produce cero avance offline hasta superar la última marca guardada.
+- El arte del invernadero se generó para este prototipo. `concept.png` es la referencia visual del paquete original. Las plantas se representan mediante símbolos, nombres y etapas.
+- Quedan pendientes de validación el balance de reproducción y cuidado, el arte y las animaciones por variedad, la integración de anuncios de prueba y la verificación en Android. La genética y el cultivo son mecánicas ficticias de juego.

@@ -1,0 +1,288 @@
+extends RefCounted
+
+const GROUPS = {"philodendron":"Filodendros", "monstera":"Monsteras", "adenium":"Adenios", "zz":"Zamioculcas", "cactus":"Cactus"}
+const METHODS = {"philodendron":"Esqueje con nudo", "monstera":"Esqueje con nudo", "adenium":"Semilla", "zz":"División de rizoma", "cactus":"Hijuelo"}
+const LEVELS = ["Principiante", "Jardinero", "Viverista", "Especialista en genética", "Empresario botánico"]
+const XP = [0, 30, 100, 280, 650]
+const FERTILIZERS = {"Crecimiento":10, "Revitalizante":15, "Floración":25, "Premium":50}
+const POTS = {"Plástico":5, "Barro":15, "Cerámica":30, "Inteligente":100}
+const SOILS = {"Tierra orgánica":5, "Fibra de coco":8, "Perlita":10, "Arena gruesa":5, "Corteza de pino":12, "Humus":15}
+const OFFLINE_CAP = 28800.0
+
+var catalog: Dictionary = {}
+var data: Dictionary
+var rng := RandomNumberGenerator.new()
+var path: String
+var last_save_ok := true
+
+func _init(save_path := "user://nursery.json") -> void:
+	path = save_path
+	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://catalog.json"))
+	for item in source.plants:
+		item.buy = int(item.buy)
+		item.sell = int(item.sell)
+		catalog[item.id] = item
+	rng.randomize()
+	data = {"version":1, "coins":int(source.initial_coins), "xp":0, "plants":[], "stock":{}, "seen":{}, "discoveries":{}, "sold":0, "order":false, "day":0, "watered":false, "mission":false, "ad":false, "wall":0}
+	data.plants.resize(int(source.initial_slots))
+
+func level() -> int:
+	for index in range(XP.size() - 1, -1, -1):
+		if int(data.xp) >= XP[index]:
+			return index
+	return 0
+
+func sync_slots() -> void:
+	data.plants.resize(4 << level())
+
+func info(id: String) -> Dictionary:
+	return data.discoveries.get(id, catalog.get(id, {}))
+
+func unlocked(id: String) -> bool:
+	var item := info(id)
+	if item.is_empty():
+		return false
+	return level() >= ["common","uncommon","rare","legendary"].find(item.proposed_rarity)
+
+func count(item: String) -> int:
+	return int(data.stock.get(item, 0))
+
+func add(item: String, amount: int) -> void:
+	data.stock[item] = count(item) + amount
+
+func buy(item: String) -> bool:
+	var price: int = FERTILIZERS.get(item, POTS.get(item, SOILS.get(item, 0)))
+	if catalog.has(item) and unlocked(item):
+		price = info(item).buy
+	if price <= 0 or data.coins < price:
+		return false
+	data.coins -= price
+	add(item, 1)
+	return true
+
+func plant(slot: int, id: String) -> bool:
+	if slot < 0 or slot >= data.plants.size() or data.plants[slot] != null or count(id) < 1 or info(id).is_empty():
+		return false
+	add(id, -1)
+	var item := info(id)
+	data.plants[slot] = {"id":id, "left":float(item.growth_minutes) * 60, "total":float(item.growth_minutes) * 60, "water":70.0, "health":100.0, "light":75, "nutrients":50, "fed":-1, "pot":"Bandeja", "size":0, "soil":"Mezcla básica", "cloned":false, "crossed":false, "bloom":false}
+	data.seen[id] = true
+	data.xp += 2
+	sync_slots()
+	return true
+
+func stage(plant_data: Dictionary) -> int:
+	if plant_data.left <= 0:
+		return 3
+	return mini(2, floori(3.0 * (1.0 - plant_data.left / plant_data.total)))
+
+func advance(seconds: float) -> void:
+	for p in data.plants:
+		if p == null:
+			continue
+		p.left = maxf(0, p.left - seconds)
+		if p.pot == "Inteligente":
+			p.water = 75.0
+		else:
+			var dry_rate: float = {"Bandeja":0.09, "Plástico":0.06, "Cerámica":0.04, "Barro":0.13}.get(p.pot, 0.09)
+			var dry_seconds := maxf(0, seconds - maxf(0, (p.water - 15.0) / dry_rate))
+			p.water = maxf(0, p.water - seconds * dry_rate)
+			p.health = maxf(50, p.health - dry_seconds * 0.007)
+
+func water(slot: int) -> void:
+	var p: Dictionary = data.plants[slot]
+	p.water = 100.0
+	p.health = minf(100, p.health + 8)
+	data.watered = true
+
+func fertilize(slot: int, name: String) -> bool:
+	var p: Dictionary = data.plants[slot]
+	if not FERTILIZERS.has(name) or count(name) < 1 or p.fed == stage(p):
+		return false
+	p.fed = stage(p)
+	add(name, -1)
+	match name:
+		"Crecimiento": p.left *= 0.8
+		"Revitalizante": p.health = minf(100, p.health + 25)
+		"Floración": p.bloom = true
+		"Premium":
+			p.left *= 0.6
+			p.health = minf(100, p.health + 15)
+	p.nutrients = mini(100, p.nutrients + 20)
+	return true
+
+func repot(slot: int, pot: String, size: int, mix: Array[String]) -> bool:
+	var p: Dictionary = data.plants[slot]
+	if not POTS.has(pot) or count(pot) < 1 or size < 0 or size > 2 or mix.is_empty():
+		return false
+	var used := {}
+	for soil in mix:
+		used[soil] = used.get(soil, 0) + 1
+		if not SOILS.has(soil) or used[soil] > count(soil):
+			return false
+	var group: String = info(p.id).group
+	var drainage: float = (used.get("Perlita",0) + used.get("Arena gruesa",0) + used.get("Corteza de pino",0)) / float(mix.size())
+	var ideal := 0.75 if group in ["cactus","adenium"] else 0.40
+	var compatibility := roundi(100 - 100 * absf(drainage - ideal))
+	add(pot, -1)
+	if POTS.has(p.pot):
+		add(p.pot, 1)
+	for soil in used:
+		add(soil, -int(used[soil]))
+	p.pot = pot
+	p.size = size
+	p.soil = " / ".join(mix)
+	p.nutrients = compatibility
+	return true
+
+func value(p: Dictionary, with_pot := false) -> int:
+	var price: int = info(p.id).sell
+	return roundi(price * (1.1 if with_pot and p.pot == "Cerámica" else 1.0))
+
+func sell(slot: int, with_pot := false, order := false) -> bool:
+	var p = data.plants[slot]
+	if p == null or stage(p) != 3:
+		return false
+	if order and (data.order or p.id != "philodendron_1"):
+		return false
+	data.coins += value(p, with_pot) + (8 if order else 0)
+	if not with_pot and POTS.has(p.pot):
+		add(p.pot, 1)
+	data.plants[slot] = null
+	data.sold += 1
+	data.order = data.order or order
+	data.xp += 8
+	sync_slots()
+	return true
+
+func clone_plant(slot: int) -> bool:
+	var p = data.plants[slot]
+	if p == null or stage(p) != 3 or p.cloned or info(p.id).group == "adenium":
+		return false
+	var cost := maxi(4, roundi(info(p.id).sell * 0.55))
+	if data.coins < cost:
+		return false
+	data.coins -= cost
+	p.cloned = true
+	add(p.id, 1)
+	data.xp += 5
+	sync_slots()
+	return true
+
+func mutation(roll: int) -> int:
+	if roll < 9500: return 0
+	if roll < 9900: return 1
+	if roll < 9990: return 2
+	return 3
+
+func cross(first: int, second: int, variety: String) -> String:
+	if first == second or variety.strip_edges().is_empty():
+		return ""
+	var a = data.plants[first]
+	var b = data.plants[second]
+	if a == null or b == null or stage(a) != 3 or stage(b) != 3 or a.crossed or b.crossed:
+		return ""
+	var left := info(a.id)
+	var right := info(b.id)
+	if left.group != "adenium" or right.group != "adenium":
+		return ""
+	var cost := maxi(12, roundi((left.sell + right.sell) * 0.45))
+	if data.coins < cost:
+		return ""
+	var colors := {"adenium_1":"Rosado","adenium_2":"Blanco","adenium_3":"Rojo","adenium_4":"Púrpura"}
+	var a_color: String = left.get("color", colors.get(a.id, "Rosado"))
+	var b_color: String = right.get("color", colors.get(b.id, "Rosado"))
+	var color: String = [a_color,b_color,"Rosado",a_color + " / " + b_color][rng.randi_range(0, 3)]
+	var rarity := mutation(rng.randi_range(0, 9999))
+	var speed := rng.randi_range(85, 115)
+	var flower_roll := rng.randi_range(0, 99)
+	var double_chance := 40 if a.bloom or b.bloom else 20
+	var shape := "Doble" if flower_roll < double_chance else ("Estrellada" if flower_roll < 65 else "Simple")
+	var id := "hybrid_%d" % (data.discoveries.size() + 1)
+	data.discoveries[id] = {"id":id, "name":variety.strip_edges().left(32), "group":"adenium", "species":"Adenium obesum", "sell":roundi(50.0 * [1.0,1.5,3.0,8.0][rarity]), "growth_minutes":maxf(5, (left.growth_minutes + right.growth_minutes) * 0.5 * 100 / speed), "proposed_rarity":["common","uncommon","rare","legendary"][rarity], "parents":[a.id,b.id], "color":color, "size":rng.randi_range(80,120), "shape":shape, "variegated":rarity >= 2, "speed":speed, "resistance":rng.randi_range(45,95), "fertility":rng.randi_range(45,95)}
+	data.coins -= cost
+	a.crossed = true
+	b.crossed = true
+	add(id, 1)
+	data.xp += 15
+	sync_slots()
+	return id
+
+func refresh_day(now: int) -> void:
+	var day := floori((now - 21600) / 86400.0)
+	if day > int(data.day):
+		data.day = day
+		data.watered = false
+		data.mission = false
+		data.ad = false
+
+func claim_mission() -> bool:
+	if not data.watered or data.mission:
+		return false
+	data.mission = true
+	data.coins += 5
+	return true
+
+func simulated_reward() -> bool:
+	if data.ad:
+		return false
+	data.ad = true
+	add("Crecimiento", 1)
+	return true
+
+func save(now := int(Time.get_unix_time_from_system())) -> bool:
+	data.wall = maxi(now, int(data.wall))
+	var temp := path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		last_save_ok = false
+		return false
+	file.store_string(JSON.stringify(data))
+	file.flush()
+	file.close()
+	if FileAccess.file_exists(path):
+		var current = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if usable(current):
+			var staged_backup := path + ".bak.tmp"
+			if DirAccess.copy_absolute(path, staged_backup) != OK or DirAccess.rename_absolute(staged_backup, path + ".bak") != OK:
+				last_save_ok = false
+				return false
+	last_save_ok = DirAccess.rename_absolute(temp, path) == OK
+	return last_save_ok
+
+func usable(candidate: Variant) -> bool:
+	if not candidate is Dictionary or candidate.get("version") != 1:
+		return false
+	for key in data:
+		if not candidate.has(key) or (typeof(candidate[key]) != typeof(data[key]) and not (typeof(data[key]) == TYPE_INT and candidate[key] is float)):
+			return false
+	if candidate.coins < 0 or candidate.xp < 0 or candidate.plants.size() < 4 or candidate.plants.size() > 64:
+		return false
+	for amount in candidate.stock.values():
+		if not (amount is int or amount is float) or amount < 0:
+			return false
+	for p in candidate.plants:
+		if p != null:
+			if not p is Dictionary:
+				return false
+			for key in ["id","left","total","water","health","light","nutrients","fed","pot","size","soil","cloned","crossed","bloom"]:
+				if not p.has(key):
+					return false
+			if not (p.total is float or p.total is int) or p.total <= 0:
+				return false
+			if not catalog.has(p.id) and not candidate.discoveries.has(p.id):
+				return false
+	return true
+
+func load_game(now := int(Time.get_unix_time_from_system())) -> void:
+	for candidate in [path, path + ".bak"]:
+		if not FileAccess.file_exists(candidate):
+			continue
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(candidate))
+		if usable(parsed):
+			data = parsed
+			advance(clampf(now - float(data.wall), 0, OFFLINE_CAP))
+			data.wall = maxi(now, int(data.wall))
+			sync_slots()
+			break
+	refresh_day(now)
