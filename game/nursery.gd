@@ -408,7 +408,7 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	hit.name = "Bench%d" % slot
 	hit.mouse_filter = Control.MOUSE_FILTER_PASS
 	hit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hit.custom_minimum_size.y = 199
+	hit.custom_minimum_size.y = 207
 	hit.tooltip_text = game.info(plant.id).name if occupied else "Plantar en el espacio %d" % (slot + 1)
 	for style_name in ["normal", "hover", "pressed"]:
 		hit.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
@@ -425,7 +425,7 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 		sprite.anchor_right = 0.5
 		sprite.offset_left = -size_px / 2.0
 		sprite.offset_right = size_px / 2.0
-		sprite.offset_top = 132 - size_px
+		sprite.offset_top = maxi(0, 132 - size_px)
 		sprite.offset_bottom = 132
 
 	var is_selected := detail_visible and slot == selected
@@ -433,6 +433,8 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rim := flat(Color("#382518"), 13, Color("#ffe6a1") if is_selected else Color("#b68147"))
 	rim.set_border_width_all(2)
+	rim.content_margin_top = 5
+	rim.content_margin_bottom = 5
 	rim.shadow_color = Color("#2012089f")
 	rim.shadow_size = 3
 	plaque.add_theme_stylebox_override("panel", rim)
@@ -440,10 +442,10 @@ func bench_plot(row: BoxContainer, slot: int) -> void:
 	plaque.anchor_right = 1.0
 	plaque.offset_left = 5
 	plaque.offset_right = -5
-	plaque.offset_top = 115
+	plaque.offset_top = 113
 	var facts := stack(plaque)
 	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	facts.add_theme_constant_override("separation", 2)
+	facts.add_theme_constant_override("separation", 1)
 	if not occupied:
 		plot_label(facts, "+ Plantar", 18, GOLD)
 		plot_label(facts, "Espacio %d" % (slot + 1), 13, CREAM)
@@ -536,7 +538,7 @@ func nursery() -> void:
 
 	for first in range(0, game.data.plants.size(), 2):
 		var platform := Control.new()
-		platform.custom_minimum_size.y = 199
+		platform.custom_minimum_size.y = 207
 		platform.mouse_filter = Control.MOUSE_FILTER_PASS
 		body.add_child(platform)
 		var table := picture(platform, table_art)
