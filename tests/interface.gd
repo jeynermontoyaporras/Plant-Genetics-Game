@@ -67,7 +67,7 @@ func verify() -> void:
 	var plot: Button = screen.body.find_child("Bench0", true, false)
 	ok = screen.tab == 0 and screen.game.count("philodendron_1") == 0 and plot != null and ok
 	var initial_texture: Texture2D = plot.get_node("Plant").texture
-	ok = initial_texture != null and initial_texture.resource_path.ends_with("philodendron_propagule.png") and ok
+	ok = initial_texture != null and initial_texture == screen.planted_texture(screen.game.info("philodendron_1"), 0, "Básica") and ok
 	for child in plot.get_children():
 		ok = not child is PanelContainer and ok
 	screen.selected = 1
@@ -97,7 +97,7 @@ func verify() -> void:
 	ok = press(repot, "Confirmar") and screen.game.data.plants[0].pot == "Cerámica" and ok
 	ok = screen.game.count("Cerámica") == 0 and screen.game.data.plants[0].soil == "Mezcla básica" and ok
 	plot = screen.body.find_child("Bench0", true, false)
-	ok = "/upgrades/ceramic/" in plot.get_node("Plant").texture.resource_path and ok
+	ok = plot.get_node("Plant").texture != initial_texture and plot.get_node("Plant").texture == screen.planted_texture(screen.game.info("philodendron_1"), 0, "Cerámica") and ok
 	screen.open_tab(2)
 	screen.open_tab(3)
 	var found_miniature: bool = screen.body.get_child(3).find_children("*", "TextureRect", true, false).size() == 1
@@ -110,7 +110,7 @@ func verify() -> void:
 	screen.game.advance(301.0)
 	screen.tick()
 	var adult: Node = screen.body.find_child("Bench0", true, false)
-	ok = adult.get_node("Plant").texture.resource_path.ends_with("philodendron_adult.png") and ok
+	ok = adult.get_node("Plant").texture == screen.planted_texture(screen.game.info("philodendron_1"), 3, "Cerámica") and adult.get_node("Plant").texture != initial_texture and ok
 	ok = press(screen.body, "Vender con maceta · 51") and ok
 	ok = screen.game.data.coins == 146 and screen.game.count("Cerámica") == 0 and screen.game.data.plants[0] == null and ok
 	for level in [[30,8], [100,16], [280,32], [650,64]]:

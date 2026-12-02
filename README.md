@@ -65,3 +65,9 @@ Balance provisional en `expansion_v2.json`. Los cruces nuevos cuestan el 25 % de
 El fondo del paquete se mantiene nítido arriba y se difumina detrás de las mesas interactivas, porque su ilustración incluye mesas. Los iconos de anturio y coleus se recortaron para quitar los rótulos del vivero y se muestran a distinta escala según la etapa. El paquete aporta la ilustración adulta de cada nueva variedad, y quedan pendientes las ilustraciones separadas por etapa. Los cinco grupos originales usan las cuatro etapas por grupo del V2. Se conservaron los iconos de misiones, eventos, logros y ajustes que no tienen sustituto en el paquete. Las láminas originales quedan en el ZIP de referencia y fuera del APK.
 
 Las pruebas de ampliación se ejecutan con `godot --headless --path . --script tests/expansion_v2.gd`, además de las de lógica e interfaz descritas arriba.
+
+## Arte individual por etapas
+
+Las láminas aportan 144 sprites de etapa, uno para cada combinación de las 28 variedades comprables y ocho variedades de anturio o coleus desbloqueables. El juego monta ese arte sobre la maceta mediante sus transparencias. Los cruces de adenio eligen su apariencia adulta según sus rasgos persistentes y reutilizan temporalmente las etapas juveniles de su primer progenitor. Los cuatro grupos originales con propagación asexual pueden descubrir un ejemplar extraordinario de su propio grupo con una probabilidad de 0,1 % por propagación de una variedad base. El precio parte de la variedad común del grupo y usa el multiplicador ×8. Se mantiene la polinización de adenios, con arte propio para su resultado extraordinario. Las propuestas especiales adicionales quedan como referencia y no se asignan a nombres que no coinciden con el catálogo.
+
+Para verificar las rutas y la restauración de un descubrimiento: `godot --headless --path . --script tests/sheet_art.gd`.

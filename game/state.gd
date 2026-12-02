@@ -7,6 +7,7 @@ const XP = [0, 30, 100, 280, 650]
 const FERTILIZERS = {"Crecimiento":10, "Revitalizante":15, "Floración":25, "Premium":50}
 const POTS = {"Plástico":5, "Barro":15, "Cerámica":30, "Inteligente":100}
 const SOILS = {"Tierra orgánica":5, "Fibra de coco":8, "Perlita":10, "Arena gruesa":5, "Corteza de pino":12, "Humus":15}
+const EXTRAORDINARY_NAMES := {"monstera":"Constelación Fantasma", "zz":"Luna Variegada", "philodendron":"Neón Espectral", "cactus":"Cristata Aurora"}
 const NO_DISCOVERY := "sin_descubrimiento"
 const OFFLINE_CAP = 28800.0
 
@@ -179,10 +180,28 @@ func clone_plant(slot: int) -> bool:
 		return false
 	data.coins -= cost
 	p.cloned = true
-	add(p.id, 1)
+	var original := info(p.id)
+	var result: String = p.id
+	if catalog.has(result) and EXTRAORDINARY_NAMES.has(original.group) and mutation(rng.randi_range(0, 9999)) == 3:
+		result = register_extraordinary(original)
+	add(result, 1)
 	data.xp += 5
 	sync_slots()
 	return true
+
+func register_extraordinary(parent: Dictionary) -> String:
+	var group: String = parent.group
+	var id := "legend_" + group
+	if not data.discoveries.has(id):
+		data.discoveries[id] = {
+			"id":id, "name":EXTRAORDINARY_NAMES[group], "group":group, "species":parent.species,
+			"art_key":id, "parents":[parent.id, parent.id], "proposed_rarity":"legendary",
+			"color":"Espectral", "shape":"Hereda la forma de la planta madre", "size":100,
+			"speed":100, "resistance":70, "fertility":70, "variegated":true,
+			"sell":catalog[catalog.keys().filter(func(key): return catalog[key].group == group)[0]].sell * 8,
+			"growth_minutes":parent.growth_minutes,
+		}
+	return id
 
 func mutation(roll: int, festival := false) -> int:
 	if roll < 9500: return 0

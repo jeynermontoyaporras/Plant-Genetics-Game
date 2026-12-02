@@ -30,12 +30,14 @@ var last_tick := 0
 var checkpoint := 0
 var stages: Array[int] = []
 var hero: Texture2D
+const SHEET_ART := "res://art/sheets/"
 const PACK := "res://art/pack-v2/"
 const POT_ART := {"Plástico":"plastic", "Barro":"clay", "Cerámica":"ceramic", "Inteligente":"smart"}
 const STAGE_ART := ["propagule", "sprout", "young", "adult"]
 const ZOOM_LEVELS := [0.78, 1.0, 1.18]
 var zoom_level := 1
 var plant_art: Dictionary = {}
+var potted_sprites: Dictionary = {}
 var mission_art: Texture2D
 var dark_art: Texture2D
 var table_art: Texture2D
@@ -395,13 +397,54 @@ func picture(parent: Control, texture: Texture2D) -> TextureRect:
 	parent.add_child(view)
 	return view
 
+func painted_variety(item: Dictionary, stage: int) -> String:
+	if item.has("art_key"):
+		return str(item.art_key) if stage == 3 else str(item.parents[0])
+	if item.group == "adenium" and item.has("parents"):
+		if stage < 3:
+			return str(item.parents[0])
+		if item.proposed_rarity == "legendary":
+			return "legend_adenium"
+		var color := str(item.color)
+		if color.contains(" / "):
+			return "adenium_visual_5"
+		match color:
+			"Blanco": return "adenium_visual_1" if item.shape == "Doble" else "adenium_visual_3"
+			"Rojo": return "adenium_visual_2"
+			"Púrpura": return "adenium_visual_7" if item.shape == "Doble" else "adenium_visual_6"
+		return "adenium_visual_4" if item.shape == "Doble" else "adenium_visual_0"
+	return str(item.id)
+
 func planted_texture(item: Dictionary, stage: int, pot: String) -> Texture2D:
+	var pot_key: String = POT_ART.get(pot, "basic")
+	var sprite_path := SHEET_ART + "%s_%s.png" % [painted_variety(item, stage), STAGE_ART[stage]]
+	if ResourceLoader.exists(sprite_path):
+		var cache_key := sprite_path + ":" + pot_key
+		if not potted_sprites.has(cache_key):
+			var plant: Texture2D = load(sprite_path)
+			var jar: Texture2D = load(SHEET_ART + "pots/%s.png" % pot_key)
+			potted_sprites[cache_key] = mount_plant(plant.get_image(), jar.get_image())
+		return potted_sprites[cache_key]
 	if game.cross_rules.has(item.group):
-		var folder := "varieties" if not POT_ART.has(pot) else "upgrades/" + str(POT_ART[pot])
+		var folder := "varieties" if not POT_ART.has(pot) else "upgrades/" + pot_key
 		return load(PACK + "%s/%s.png" % [folder, item.id])
 	if POT_ART.has(pot):
-		return load(PACK + "upgrades/%s/%s_%s.png" % [POT_ART[pot], item.group, STAGE_ART[stage]])
+		return load(PACK + "upgrades/%s/%s_%s.png" % [pot_key, item.group, STAGE_ART[stage]])
 	return plant_art[item.group][stage]
+
+func mount_plant(plant: Image, pot: Image) -> ImageTexture:
+	plant.convert(Image.FORMAT_RGBA8)
+	pot.convert(Image.FORMAT_RGBA8)
+	plant = plant.get_region(plant.get_used_rect())
+	pot = pot.get_region(pot.get_used_rect())
+	var pot_width := maxi(20, roundi(plant.get_width() * 0.6))
+	pot.resize(pot_width, roundi(pot.get_height() * pot_width / float(pot.get_width())), Image.INTERPOLATE_LANCZOS)
+	var lip := roundi(pot.get_height() * 0.19)
+	var width := maxi(plant.get_width(), pot.get_width())
+	var fit := Image.create_empty(width, plant.get_height() + pot.get_height() - lip, false, Image.FORMAT_RGBA8)
+	fit.blit_rect(pot, Rect2i(Vector2i.ZERO, pot.get_size()), Vector2i((width - pot.get_width()) / 2, plant.get_height() - lip))
+	fit.blend_rect(plant, Rect2i(Vector2i.ZERO, plant.get_size()), Vector2i((width - plant.get_width()) / 2, 0))
+	return ImageTexture.create_from_image(fit)
 
 func plot_badge(plant: Dictionary) -> Texture2D:
 	if plant.water < 25:
@@ -893,7 +936,11 @@ func genetics() -> void:
 			continue
 		var item := game.info(plant.id)
 		var panel := card(body)
-		label(panel, "%s · Espacio %d" % [item.name, slot + 1], 20)
+		var cultivar := stack(panel, false)
+		var thumbnail := picture(cultivar, planted_texture(item, 3, plant.pot))
+		thumbnail.custom_minimum_size = Vector2(56, 56)
+		var cultivar_name := label(cultivar, "%s · Espacio %d" % [item.name, slot + 1], 20)
+		cultivar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if adults.has(item.group):
 			if not plant.crossed:
 				adults[item.group].append(slot)
@@ -991,6 +1038,9 @@ func market() -> void:
 		if p != null and p.id == "philodendron_1" and game.stage(p) == 3:
 			found = slot
 			break
+	if found >= 0:
+		var exhibit := picture(order, planted_texture(game.info(game.data.plants[found].id), 3, "Básica"))
+		exhibit.custom_minimum_size.y = 76
 	action(order, "Pedido entregado" if game.data.order else "Entregar pedido", func(): commit(game.sell(found,false,true),"Entregaste el pedido."), found >= 0 and not game.data.order, true)
 	var mission := card(body)
 	label(mission, "Misión diaria · Regá una planta", 21)
