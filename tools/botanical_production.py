@@ -181,6 +181,12 @@ def current_state(work):
     return manifest
 
 def register(work, entry, source, prompt_file):
+    review = read_records(work)
+    key = record_key(entry)
+    dst = work / "originals" / entry["stage_path"]
+    optimized = work / "android" / entry["stage_path"]
+    if review.get(key, {}).get("status") == "verified" and dst.is_file() and optimized.is_file():
+        return
     with Image.open(source) as loaded:
         if loaded.format != "PNG" or "A" not in loaded.getbands():
             raise ValueError("El original debe ser PNG RGBA con transparencia real.")
@@ -193,7 +199,6 @@ def register(work, entry, source, prompt_file):
         raise ValueError("El PNG no tiene una planta visible.")
     if min(bounds[0], bounds[1], original.width - bounds[2], original.height - bounds[3]) < 4:
         raise ValueError("El arte toca el borde o su margen es insuficiente.")
-    dst = work / "originals" / entry["stage_path"]
     dst.parent.mkdir(parents=True, exist_ok=True)
     temporary = dst.with_suffix(".pending")
     temporary.unlink(missing_ok=True)
@@ -207,12 +212,10 @@ def register(work, entry, source, prompt_file):
     canvas = Image.new("RGBA", (512, 512))
     left, top = (512 - tile.width) // 2, 488 - tile.height
     canvas.alpha_composite(tile, (left, top))
-    optimized = work / "android" / entry["stage_path"]
     optimized.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(optimized, optimize=True)
-    review = read_records(work)
-    review[record_key(entry)] = {"status": "visual_review", "dimensions": {"original": original.size, "android": [512, 512]},
-                                 "anchor": [256, 488], "used_prompt": prompt_file.read_text() if prompt_file else entry["prompt"]}
+    review[key] = {"status": "visual_review", "dimensions": {"original": original.size, "android": [512, 512]},
+                   "anchor": [256, 488], "used_prompt": prompt_file.read_text() if prompt_file else entry["prompt"]}
     save_json(work / "review.json", review)
 
 def plan(work):
