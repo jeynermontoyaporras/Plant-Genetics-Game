@@ -81,13 +81,27 @@ func verify() -> void:
 	fertilizer_popup.hide()
 	fertilizer_popup.confirmed.emit()
 	ok = screen.game.count("Crecimiento") == 0 and ok
+	ok = screen.game.data.plants[0].pot == "Básica" and ok
 	ok = press(screen.body, "Trasplantar") and ok
-	var popup := screen.get_child(screen.get_child_count() - 1)
-	ok = popup is ConfirmationDialog and popup.visible and ok
-	popup.hide()
-	popup.queue_free()
+	var empty_dialog: Node = screen.get_node("RepotDialog")
+	ok = button(empty_dialog, "Ir a Macetas") != null and ok
+	ok = press(empty_dialog, "Cerrar") and ok
+	await process_frame
+	screen.game.add("Cerámica", 1)
+	ok = press(screen.body, "Trasplantar") and ok
+	var repot: Node = screen.get_node("RepotDialog")
+	await process_frame
+	await process_frame
+	var confirm := button(repot, "Confirmar")
+	ok = confirm != null and confirm.get_global_rect().end.y <= root.get_visible_rect().end.y and ok
+	ok = press(repot, "Confirmar") and screen.game.data.plants[0].pot == "Cerámica" and ok
+	ok = screen.game.count("Cerámica") == 0 and screen.game.data.plants[0].soil == "Mezcla básica" and ok
+	plot = screen.body.find_child("Bench0", true, false)
+	ok = "/upgrades/ceramic/" in plot.get_node("Plant").texture.resource_path and ok
 	screen.open_tab(2)
 	screen.open_tab(3)
+	var found_miniature: bool = screen.body.get_child(3).find_children("*", "TextureRect", true, false).size() == 1
+	ok = found_miniature and ok
 	screen.open_tab(4)
 	ok = press(screen.body, "Reclamar · 5 monedas") and ok
 	ok = press(screen.body, "Simular recompensa") and ok
@@ -97,8 +111,8 @@ func verify() -> void:
 	screen.tick()
 	var adult: Node = screen.body.find_child("Bench0", true, false)
 	ok = adult.get_node("Plant").texture.resource_path.ends_with("philodendron_adult.png") and ok
-	ok = press(screen.body, "Vender · 25") and ok
-	ok = screen.game.data.coins == 120 and screen.game.data.plants[0] == null and ok
+	ok = press(screen.body, "Vender con maceta · 51") and ok
+	ok = screen.game.data.coins == 146 and screen.game.count("Cerámica") == 0 and screen.game.data.plants[0] == null and ok
 	for level in [[30,8], [100,16], [280,32], [650,64]]:
 		screen.game.data.xp = level[0]
 		screen.game.sync_slots()

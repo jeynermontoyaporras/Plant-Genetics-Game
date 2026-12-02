@@ -65,7 +65,7 @@ func plant(slot: int, id: String) -> bool:
 		return false
 	add(id, -1)
 	var item := info(id)
-	data.plants[slot] = {"id":id, "left":float(item.growth_minutes) * 60, "total":float(item.growth_minutes) * 60, "water":70.0, "health":100.0, "light":75, "nutrients":50, "fed":-1, "pot":"Bandeja", "size":0, "soil":"Mezcla básica", "cloned":false, "crossed":false, "bloom":false}
+	data.plants[slot] = {"id":id, "left":float(item.growth_minutes) * 60, "total":float(item.growth_minutes) * 60, "water":70.0, "health":100.0, "light":75, "nutrients":50, "fed":-1, "pot":"Básica", "size":0, "soil":"Mezcla básica", "cloned":false, "crossed":false, "bloom":false}
 	data.seen[id] = true
 	data.xp += 2
 	sync_slots()
@@ -114,18 +114,16 @@ func fertilize(slot: int, name: String) -> bool:
 	return true
 
 func repot(slot: int, pot: String, size: int, mix: Array[String]) -> bool:
+	if slot < 0 or slot >= data.plants.size() or data.plants[slot] == null:
+		return false
 	var p: Dictionary = data.plants[slot]
-	if not POTS.has(pot) or count(pot) < 1 or size < 0 or size > 2 or mix.is_empty():
+	if not POTS.has(pot) or count(pot) < 1 or size < 0 or size > 2:
 		return false
 	var used := {}
 	for soil in mix:
 		used[soil] = used.get(soil, 0) + 1
 		if not SOILS.has(soil) or used[soil] > count(soil):
 			return false
-	var group: String = info(p.id).group
-	var drainage: float = (used.get("Perlita",0) + used.get("Arena gruesa",0) + used.get("Corteza de pino",0)) / float(mix.size())
-	var ideal := 0.75 if group in ["cactus","adenium"] else 0.40
-	var compatibility := roundi(100 - 100 * absf(drainage - ideal))
 	add(pot, -1)
 	if POTS.has(p.pot):
 		add(p.pot, 1)
@@ -133,13 +131,23 @@ func repot(slot: int, pot: String, size: int, mix: Array[String]) -> bool:
 		add(soil, -int(used[soil]))
 	p.pot = pot
 	p.size = size
-	p.soil = " / ".join(mix)
-	p.nutrients = compatibility
+	if not mix.is_empty():
+		var group: String = info(p.id).group
+		var drainage: float = (used.get("Perlita",0) + used.get("Arena gruesa",0) + used.get("Corteza de pino",0)) / float(mix.size())
+		var ideal := 0.75 if group in ["cactus","adenium"] else 0.40
+		p.soil = " / ".join(mix)
+		p.nutrients = roundi(100 - 100 * absf(drainage - ideal))
 	return true
+
+static func pot_name(pot: String) -> String:
+	return "Básica" if pot == "Bandeja" else pot
 
 func value(p: Dictionary, with_pot := false) -> int:
 	var price: int = info(p.id).sell
-	return roundi(price * (1.1 if with_pot and p.pot == "Cerámica" else 1.0))
+	if not with_pot or not POTS.has(p.pot):
+		return price
+	var recovered := roundi(POTS[p.pot] * 0.75)
+	return roundi(price * (1.1 if p.pot == "Cerámica" else 1.0)) + recovered
 
 func sell(slot: int, with_pot := false, order := false) -> bool:
 	var p = data.plants[slot]

@@ -58,7 +58,7 @@ func _initialize() -> void:
 	check(resumed.buy("Cerámica") and resumed.buy("Arena gruesa") and resumed.buy("Tierra orgánica"), "Compra de insumos")
 	var mix: Array[String] = ["Arena gruesa","Tierra orgánica"]
 	check(resumed.repot(0,"Cerámica",1,mix), "Trasplante con mezcla")
-	check(resumed.count("Tierra orgánica") == 0 and resumed.value(resumed.data.plants[0],true) == 28, "Inventario y prima de cerámica")
+	check(resumed.count("Tierra orgánica") == 0 and resumed.value(resumed.data.plants[0],true) == 51, "Inventario y prima de cerámica")
 	check(resumed.sell(0) and resumed.count("Cerámica") == 1, "Reutilización de maceta")
 	check(resumed.data.plants.size() == 8, "Ampliación por nivel")
 	resumed.data.coins = 0

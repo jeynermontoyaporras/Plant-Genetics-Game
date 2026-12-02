@@ -31,6 +31,7 @@ var checkpoint := 0
 var stages: Array[int] = []
 var hero: Texture2D
 const PACK := "res://art/pack-v1/"
+const POT_ART := {"Plástico":"plastic", "Barro":"clay", "Cerámica":"ceramic", "Inteligente":"smart"}
 const STAGE_ART := ["propagule", "sprout", "young", "adult"]
 const ZOOM_LEVELS := [0.78, 1.0, 1.18]
 var zoom_level := 1
@@ -369,6 +370,11 @@ func picture(parent: Control, texture: Texture2D) -> TextureRect:
 	parent.add_child(view)
 	return view
 
+func planted_texture(group: String, stage: int, pot: String) -> Texture2D:
+	if POT_ART.has(pot):
+		return load(PACK + "upgrades/%s/%s_%s.png" % [POT_ART[pot], group, STAGE_ART[stage]])
+	return plant_art[group][stage]
+
 func plot_badge(plant: Dictionary) -> Texture2D:
 	if plant.water < 25:
 		return icons.water
@@ -429,7 +435,7 @@ func bench_plot(row: BoxContainer, slot: int, zoom: float, height: int, surface:
 	var item := game.info(plant.id)
 	var stage := game.stage(plant)
 	var size_px := roundi([80, 114, 142, 172][stage] * zoom)
-	var sprite := picture(hit, plant_art[item.group][stage])
+	var sprite := picture(hit, planted_texture(item.group, stage, plant.pot))
 	sprite.name = "Plant"
 	sprite.anchor_left = 0.5
 	sprite.anchor_right = 0.5
@@ -639,7 +645,7 @@ func plant_details() -> void:
 		return
 	var item := game.info(chosen.id)
 	var summary := stack(detail, false)
-	var thumbnail := picture(summary, plant_art[item.group][game.stage(chosen)])
+	var thumbnail := picture(summary, planted_texture(item.group, game.stage(chosen), chosen.pot))
 	thumbnail.custom_minimum_size = Vector2(74, 74)
 	var facts := stack(summary) as VBoxContainer
 	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -652,6 +658,7 @@ func plant_details() -> void:
 	close.tooltip_text = "Cerrar ficha"
 	label(facts, "%s · %s" % [item.species, RARITIES[item.proposed_rarity]], 13, Color("#70502b"))
 	watch_plant(facts, selected, chosen)
+	label(facts, "Maceta · %s" % State.pot_name(chosen.pot), 13, INK)
 	var actions := stack(detail, false)
 	actions.add_theme_constant_override("separation", 5)
 	care_action(actions, "Regar", water_selected, Color("#176485"))
@@ -662,7 +669,7 @@ func plant_details() -> void:
 	care_action(actions, "Vender · %d" % game.value(chosen), func(): commit(game.sell(selected), "Vendiste la planta."), Color("#8a5711"), ready)
 	if not ready and game.data.gems > 0:
 		action(detail, "Acelerar 10 min · 1 gema", func(): commit(game.accelerate(selected), "Aceleraste el crecimiento."))
-	if ready and chosen.pot == "Cerámica":
+	if ready and State.POTS.has(chosen.pot):
 		action(detail, "Vender con maceta · %d" % game.value(chosen, true), func(): commit(game.sell(selected, true), "Vendiste la planta con su maceta."))
 
 func care_action(parent: Node, title: String, callback: Callable, color: Color, enabled := true) -> void:
@@ -729,30 +736,69 @@ func dropdown(parent: Node, entries: Array) -> OptionButton:
 	return menu
 
 func show_repot() -> void:
-	var popup := ConfirmationDialog.new()
-	popup.title = "Trasplantar"
-	var form := stack(popup)
-	form.custom_minimum_size.x = 300
-	var pots := State.POTS.keys()
-	var soils := State.SOILS.keys()
-	label(form, "Maceta")
+	var slot := selected
+	var chosen: Dictionary = game.data.plants[slot]
+	var layer := ColorRect.new()
+	layer.name = "RepotDialog"
+	layer.color = Color(0.02, 0.09, 0.07, 0.76)
+	add_child(layer)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	layer.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	var form := card(center)
+	form.custom_minimum_size.x = minf(340.0, size.x - 56.0)
+	label(form, "Trasplantar", 24)
+	var pots: Array = State.POTS.keys().filter(func(pot): return game.count(pot) > 0)
+	var soils: Array = State.SOILS.keys().filter(func(soil): return game.count(soil) > 0)
+	if pots.is_empty():
+		label(form, "Comprá una maceta en la tienda para trasplantar.", 16, MUTED)
+		action(form, "Ir a Macetas", func():
+			layer.queue_free()
+			shop_mode = 2
+			open_tab(1), true, true)
+		action(form, "Cerrar", layer.queue_free)
+		return
+
+	label(form, "Maceta actual · " + State.pot_name(chosen.pot), 15, MUTED)
 	var pot_list: Array = pots.map(func(p): return "%s · %d disponibles" % [p, game.count(p)])
 	var pot := dropdown(form, pot_list)
-	label(form, "Tamaño")
-	var size_menu := dropdown(form, ["Pequeña","Mediana","Grande"])
-	label(form, "Mezcla de sustrato")
-	var soil_list: Array = soils.map(func(s): return "%s · %d disponibles" % [s, game.count(s)])
-	var first := dropdown(form, soil_list)
-	var second := dropdown(form, ["Sin segunda porción"] + soil_list)
-	popup.confirmed.connect(func():
-		var mix: Array[String] = [soils[first.selected]]
-		if second.selected > 0:
-			mix.append(soils[second.selected - 1])
-		commit(game.repot(selected, pots[pot.selected], size_menu.selected, mix), "Trasplantaste la planta.", "Te faltan insumos. Revisá la tienda.")
-		popup.queue_free())
-	popup.canceled.connect(popup.queue_free)
-	add_child(popup)
-	popup.popup_centered()
+	label(form, "Tamaño", 15, MUTED)
+	var size_menu := dropdown(form, ["Pequeña", "Mediana", "Grande"])
+	size_menu.select(int(chosen.size))
+	label(form, "Sustrato", 15, MUTED)
+	var first := dropdown(form, ["Conservar sustrato actual"] + soils)
+	var second := dropdown(form, ["Sin segunda porción"] + soils)
+	second.disabled = true
+	var quote := label(form, "", 15, GOLD)
+	var buttons := stack(form, false)
+	action(buttons, "Cancelar", layer.queue_free)
+	var confirm := action(buttons, "Confirmar", func():
+		var mix: Array[String] = []
+		if first.selected > 0:
+			mix.append(soils[first.selected - 1])
+			if second.selected > 0:
+				mix.append(soils[second.selected - 1])
+		if game.repot(slot, pots[pot.selected], size_menu.selected, mix):
+			layer.queue_free()
+			commit(true, "Cambiaste la maceta por " + str(pots[pot.selected]) + ".")
+		else:
+			quote.text = "Revisá las porciones disponibles.",
+		true, true)
+	var update := func():
+		second.disabled = first.selected == 0
+		if second.disabled:
+			second.select(0)
+		var repeated := first.selected > 0 and first.selected == second.selected
+		confirm.disabled = repeated and game.count(soils[first.selected - 1]) < 2
+		var preview := chosen.duplicate()
+		preview.pot = pots[pot.selected]
+		quote.text = "Valor con maceta: %d monedas (+%d)" % [game.value(preview, true), game.value(preview, true) - game.value(preview)]
+		if confirm.disabled:
+			quote.text = "Te hace falta otra porción de ese sustrato."
+	for field in [pot, first, second]:
+		field.item_selected.connect(func(_index): update.call())
+	update.call()
 
 func store() -> void:
 	heading("Tienda", "Material vegetal e insumos para tu vivero")
@@ -865,8 +911,13 @@ func collection() -> void:
 		if not group_filter.is_empty() and item.group != group_filter:
 			continue
 		var panel := card(body)
-		label(panel, "%s  %s" % [GROUP_ICONS[item.group],item.name], 20)
-		label(panel, "%s · %s · %s" % [item.species,RARITIES[item.proposed_rarity],"Cultivada" if game.data.seen.has(id) else "Por cultivar"], 14, MUTED)
+		var row := stack(panel, false)
+		var miniature := picture(row, plant_art[item.group][3])
+		miniature.custom_minimum_size = Vector2(66, 66)
+		var facts := stack(row) as VBoxContainer
+		facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label(facts, item.name, 20)
+		label(facts, "%s · %s · %s" % [item.species,RARITIES[item.proposed_rarity],"Cultivada" if game.data.seen.has(id) else "Por cultivar"], 14, MUTED)
 		if item.has("parents"):
 			label(panel, "%s × %s\nColor: %s · Forma: %s · Tamaño: %d\nVelocidad: %d · Resistencia: %d · Fertilidad: %d · %s" % [game.info(item.parents[0]).name, game.info(item.parents[1]).name,item.color,item.shape,item.size,item.speed,item.resistance,item.fertility,"Variegada" if item.variegated else "Sin variegación"], 14, GOLD)
 
