@@ -123,9 +123,9 @@ def inventory():
             shape = "one distinct seed on the soil, no emerging stem or leaf" if use_method == "seed" else starter
             detail = shape if stage == "propagule" else STAGE_GUIDES[stage]
             if stage == "propagule" and use_method == "seed":
-                prompt = f"{STYLE} Subject: {species}, cultivar {name}. The sole subject is one tiny dormant detached seed on the soil. No plant, stem, leaf, flowers or visible germination."
+                prompt = f"{STYLE} Subject: one tiny dormant detached seed of {species} lying on the soil. No plant, stem, leaf, flowers or visible germination."
             elif group in ("adenium", "anthurium") and stage in ("sprout", "young"):
-                prompt = f"{STYLE} Subject: {species}, cultivar {name}. {detail} Early vegetative stage only. Absolutely no blooms, flower buds, mature caudex or inflorescence."
+                prompt = f"{STYLE} Subject: {species} in the early vegetative stage. {detail} Absolutely no blooms, flower buds, mature caudex or inflorescence."
             else:
                 prompt = f"{STYLE} Subject: {species}, {name}. {appearance}. {detail}"
             relative = f"{group}/{identifier}/{stage}.png"
@@ -228,8 +228,9 @@ def plan(work):
     return counts
 
 def proofs(work, only_pending=False):
+    status = "visual_review" if only_pending else "verified"
     assets = [item for item in current_state(work)
-              if item["android"] and (not only_pending or item["verification"] == "visual_review")]
+              if item["android"] and item["verification"] == status]
     if not assets:
         return
     for name, bg, ink in (("claro", "#edf0dd", "#193728"), ("oscuro", "#193728", "#edf0dd")):
