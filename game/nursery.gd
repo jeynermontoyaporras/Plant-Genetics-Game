@@ -31,6 +31,7 @@ var checkpoint := 0
 var stages: Array[int] = []
 var hero: Texture2D
 const SHEET_ART := "res://art/sheets/"
+const PRODUCTION_ART := "res://art/production/"
 const PACK := "res://art/pack-v2/"
 const POT_ART := {"Plástico":"plastic", "Barro":"clay", "Cerámica":"ceramic", "Inteligente":"smart"}
 const STAGE_ART := ["propagule", "sprout", "young", "adult"]
@@ -415,12 +416,20 @@ func painted_variety(item: Dictionary, stage: int) -> String:
 		return "adenium_visual_4" if item.shape == "Doble" else "adenium_visual_0"
 	return str(item.id)
 
+func production_art_path(item: Dictionary, stage: int) -> String:
+	# A descendant keeps one production identity across all growth stages.
+	return PRODUCTION_ART + "%s/%s/%s.png" % [item.group, painted_variety(item, 3), STAGE_ART[stage]]
+
 func planted_texture(item: Dictionary, stage: int, pot: String) -> Texture2D:
 	var pot_key: String = POT_ART.get(pot, "basic")
-	var sprite_path := SHEET_ART + "%s_%s.png" % [painted_variety(item, stage), STAGE_ART[stage]]
+	var sprite_path := production_art_path(item, stage)
+	if not ResourceLoader.exists(sprite_path):
+		sprite_path = SHEET_ART + "%s_%s.png" % [painted_variety(item, stage), STAGE_ART[stage]]
 	if ResourceLoader.exists(sprite_path):
 		var cache_key := sprite_path + ":" + pot_key
 		if not potted_sprites.has(cache_key):
+			if potted_sprites.size() >= 128:
+				potted_sprites.clear()
 			var plant: Texture2D = load(sprite_path)
 			var jar: Texture2D = load(SHEET_ART + "pots/%s.png" % pot_key)
 			potted_sprites[cache_key] = mount_plant(plant.get_image(), jar.get_image())

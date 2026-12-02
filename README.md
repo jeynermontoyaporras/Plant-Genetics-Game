@@ -71,3 +71,16 @@ Las pruebas de ampliación se ejecutan con `godot --headless --path . --script t
 Las láminas aportan 144 sprites de etapa, uno para cada combinación de las 28 variedades comprables y ocho variedades de anturio o coleus desbloqueables. El juego monta ese arte sobre la maceta mediante sus transparencias. Los cruces de adenio eligen su apariencia adulta según sus rasgos persistentes y reutilizan temporalmente las etapas juveniles de su primer progenitor. Los cuatro grupos originales con propagación asexual pueden descubrir un ejemplar extraordinario de su propio grupo con una probabilidad de 0,1 % por propagación de una variedad base. El precio parte de la variedad común del grupo y usa el multiplicador ×8. Se mantiene la polinización de adenios, con arte propio para su resultado extraordinario. Las propuestas especiales adicionales quedan como referencia y no se asignan a nombres que no coinciden con el catálogo.
 
 Para verificar las rutas y la restauración de un descubrimiento: `godot --headless --path . --script tests/sheet_art.gd`.
+
+## Producción de ilustraciones independientes
+
+El juego busca arte revisado en `art/production/<grupo>/<id>/<etapa>.png`. Los descendientes eligen la misma identidad visual durante todo su crecimiento. Mientras falte una etapa nueva, se muestra su arte anterior. Las macetas se componen aparte. El caché de composiciones se vacía al llegar a 128 entradas.
+
+`tools/botanical_production.py` usa Python y Pillow. Conservá la carpeta de trabajo de producción para poder reanudar.
+- `--work CARPETA plan` reconstruye inventario, prompts, manifiesto, pendientes y avance.
+- `--work CARPETA queue` emite entradas pendientes o que deben repetirse, sin volver a generar las revisadas.
+- `--work CARPETA register ID ETAPA PNG --prompt-file PROMPT` registra el original y una copia PNG RGBA de 512 × 512. Rechaza archivos sin canal alfa, con margen insuficiente o con resolución inferior a 1024 px por lado.
+- `--work CARPETA proofs` compone las vistas de revisión sobre fondo claro y oscuro. Esas vistas no se exportan al juego.
+- `verify`, `reject` y `error` reciben ID, etapa y una nota. El manifiesto detecta duplicados binarios. Solo se incorporan los PNG aprobados de `android/` a `art/production/`.
+
+La herramienta prepara y registra el trabajo sin llamar a una API externa. La generación de prueba usa una imagen individual por solicitud en ImageGen. Los nombres de diseños propuestos se incluyen en el inventario de producción de arte y no se agregan automáticamente al catálogo comercial ni a las reglas genéticas.
