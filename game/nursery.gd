@@ -710,9 +710,14 @@ func plant_details() -> void:
 		label(detail, "Espacio %02d" % (selected + 1), 22)
 		var available := false
 		for id in game.data.stock:
-			if game.count(id) > 0 and not game.info(id).is_empty():
+			var item := game.info(id)
+			if game.count(id) > 0 and not item.is_empty():
 				available = true
-				action(detail, "Plantar %s · %d disponibles" % [game.info(id).name, game.count(id)], func(): commit(game.plant(selected, id), "Plantaste una variedad."), true, true)
+				var row := stack(detail, false)
+				var thumbnail := picture(row, planted_texture(item, 0, "Básica"))
+				thumbnail.custom_minimum_size = Vector2(48, 48)
+				var plant_button := action(row, "Plantar %s · %d disponibles" % [item.name, game.count(id)], func(): commit(game.plant(selected, id), "Plantaste una variedad."), true, true)
+				plant_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if not available:
 			label(detail, "Comprá un esqueje de filodendro verde para empezar.", 16, MUTED)
 			action(detail, "Ir a la tienda", open_tab.bind(1), true, true)
