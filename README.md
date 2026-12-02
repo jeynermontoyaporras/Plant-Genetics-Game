@@ -48,3 +48,20 @@ El APK de depuración está destinado a instalación directa. El AAB requiere un
 - La partida en formato JSON v1 usa reemplazo del archivo y respaldo recuperable. El tiempo offline se limita a ocho horas por regreso. Un reloj atrasado produce cero avance offline hasta superar la última marca guardada.
 - El arte del invernadero se generó para este prototipo. `concept.png` es la referencia visual del paquete original. Las plantas usan ilustraciones por grupo botánico y cambian de tamaño conforme crecen.
 - Quedan pendientes de validación el balance de reproducción y cuidado, el arte y las animaciones por variedad, la integración de anuncios de prueba y la verificación en Android. La genética y el cultivo son mecánicas ficticias de juego.
+
+## Asset Pack V2 y expansión genética
+
+El catálogo conserva las 20 variedades originales y agrega ocho comprables. La colección puede registrar ocho resultados nuevos, además de los cruces de adenios del prototipo. Anturios se propagan por división y coleus por esquejes. Se cultivan, trasplantan y venden con las mismas reglas del vivero existente.
+
+| Coleus | Compra | Venta | Crecimiento |
+| --- | ---: | ---: | ---: |
+| Verde | 12 | 30 | 15 min |
+| Lima | 26 | 65 | 40 min |
+| Rojo | 56 | 140 | 90 min |
+| Rosado | 100 | 250 | 180 min |
+
+Balance provisional en `expansion_v2.json`. Los cruces nuevos cuestan el 25 % de la suma de los precios de venta de los padres, con mínimo de 12 monedas. Si hay una combinación conocida, el resultado normal tiene un 70 % de probabilidad de registrarse. Una mutación rara o extraordinaria de anturio puede dar Esmeralda. Las probabilidades de mutación para estos dos grupos son 95 % ninguna, 4 % poco común, 0,9 % rara y 0,1 % extraordinaria. Un cruce consume la oportunidad de cada progenitor adulto y puede no producir un descubrimiento. La maduración del descendiente depende de los tiempos de los padres y del rasgo de velocidad. El rango de variación de los rasgos aumenta con la mutación. El primer resultado fija el nombre, linaje y rasgos de la variedad registrada. Los cruces siguientes pueden dar más material de esa variedad. La rareza multiplica una sola vez los valores base de 100 monedas para anturio y 30 para coleus. El festival histórico del juego sigue afectando los adenios.
+
+El fondo del paquete se mantiene nítido arriba y se difumina detrás de las mesas interactivas, porque su ilustración incluye mesas. Los iconos de anturio y coleus se recortaron para quitar los rótulos del vivero y se muestran a distinta escala según la etapa. El paquete aporta la ilustración adulta de cada nueva variedad, y quedan pendientes las ilustraciones separadas por etapa. Los cinco grupos originales usan las cuatro etapas por grupo del V2. Se conservaron los iconos de misiones, eventos, logros y ajustes que no tienen sustituto en el paquete. Las láminas originales quedan en el ZIP de referencia y fuera del APK.
+
+Las pruebas de ampliación se ejecutan con `godot --headless --path . --script tests/expansion_v2.gd`, además de las de lógica e interfaz descritas arriba.

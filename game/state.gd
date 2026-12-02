@@ -1,15 +1,17 @@
 extends RefCounted
 
-const GROUPS = {"philodendron":"Filodendros", "monstera":"Monsteras", "adenium":"Adenios", "zz":"Zamioculcas", "cactus":"Cactus"}
-const METHODS = {"philodendron":"Esqueje con nudo", "monstera":"Esqueje con nudo", "adenium":"Semilla", "zz":"División de rizoma", "cactus":"Hijuelo"}
+const GROUPS = {"philodendron":"Filodendros", "monstera":"Monsteras", "adenium":"Adenios", "zz":"Zamioculcas", "cactus":"Cactus", "anthurium":"Anturios", "coleus":"Coleus"}
+const METHODS = {"philodendron":"Esqueje con nudo", "monstera":"Esqueje con nudo", "adenium":"Semilla", "zz":"División de rizoma", "cactus":"Hijuelo", "anthurium":"División de mata", "coleus":"Esqueje"}
 const LEVELS = ["Principiante", "Jardinero", "Viverista", "Especialista en genética", "Empresario botánico"]
 const XP = [0, 30, 100, 280, 650]
 const FERTILIZERS = {"Crecimiento":10, "Revitalizante":15, "Floración":25, "Premium":50}
 const POTS = {"Plástico":5, "Barro":15, "Cerámica":30, "Inteligente":100}
 const SOILS = {"Tierra orgánica":5, "Fibra de coco":8, "Perlita":10, "Arena gruesa":5, "Corteza de pino":12, "Humus":15}
+const NO_DISCOVERY := "sin_descubrimiento"
 const OFFLINE_CAP = 28800.0
 
 var catalog: Dictionary = {}
+var cross_rules: Dictionary = {}
 var data: Dictionary
 var rng := RandomNumberGenerator.new()
 var path: String
@@ -18,7 +20,9 @@ var last_save_ok := true
 func _init(save_path := "user://nursery.json") -> void:
 	path = save_path
 	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://catalog.json"))
-	for item in source.plants:
+	var expansion: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://expansion_v2.json"))
+	cross_rules = expansion.crosses
+	for item in source.plants + expansion.base:
 		item.buy = int(item.buy)
 		item.sell = int(item.sell)
 		catalog[item.id] = item
@@ -170,7 +174,7 @@ func clone_plant(slot: int) -> bool:
 	var p = data.plants[slot]
 	if p == null or stage(p) != 3 or p.cloned or info(p.id).group == "adenium":
 		return false
-	var cost := maxi(4, roundi(info(p.id).sell * 0.55))
+	var cost := clone_cost(p.id)
 	if data.coins < cost:
 		return false
 	data.coins -= cost
@@ -186,7 +190,91 @@ func mutation(roll: int, festival := false) -> int:
 	if roll < 9990: return 2
 	return 3
 
-func cross(first: int, second: int, variety: String) -> String:
+func clone_cost(id: String) -> int:
+	return maxi(4, roundi(info(id).sell * 0.55))
+
+func cross_cost(first: int, second: int) -> int:
+	if not valid_pair(first, second):
+		return 0
+	var left := info(data.plants[first].id)
+	var right := info(data.plants[second].id)
+	if left.group == "adenium":
+		return maxi(12, roundi((left.sell + right.sell) * 0.45))
+	var rules: Dictionary = cross_rules[left.group]
+	return maxi(int(rules.minimum_cost), roundi((left.sell + right.sell) * rules.cost_rate))
+
+func valid_pair(first: int, second: int) -> bool:
+	if first == second or mini(first, second) < 0 or maxi(first, second) >= data.plants.size():
+		return false
+	var a = data.plants[first]
+	var b = data.plants[second]
+	if a == null or b == null or stage(a) != 3 or stage(b) != 3 or a.crossed or b.crossed:
+		return false
+	var group: String = info(a.id).group
+	if group != info(b.id).group:
+		return false
+	if group == "adenium":
+		return true
+	if not cross_rules.has(group) or not catalog.has(a.id) or not catalog.has(b.id) or a.id == b.id:
+		return false
+	return group == "anthurium" or not recipe_for(group, a.id, b.id).is_empty()
+
+func recipe_for(group: String, first: String, second: String) -> Dictionary:
+	for recipe in cross_rules[group].discoveries:
+		if first in recipe.parents and second in recipe.parents:
+			return recipe
+	return {}
+
+func cross(first: int, second: int, variety := "") -> String:
+	var cost := cross_cost(first, second)
+	if cost == 0 or data.coins < cost:
+		return ""
+	var a: Dictionary = data.plants[first]
+	var b: Dictionary = data.plants[second]
+	var group: String = info(a.id).group
+	if group == "adenium":
+		return cross_adenium(first, second, variety)
+	var left := info(a.id)
+	var right := info(b.id)
+	var rules: Dictionary = cross_rules[group]
+	var rarity := mutation(rng.randi_range(0, 9999))
+	var recipe := recipe_for(group, a.id, b.id)
+	if group == "anthurium" and rarity >= 2:
+		recipe = rules.discoveries.back()
+	data.coins -= cost
+	a.crossed = true
+	b.crossed = true
+	data.daily.crosses += 1
+	if recipe.is_empty() or (rarity == 0 and rng.randf() >= float(rules.ordinary_chance)):
+		return NO_DISCOVERY
+	var id: String = recipe.id
+	if not data.discoveries.has(id):
+		var speed := inherit_number(left, right, "speed", 100, rarity, 75, 130)
+		var color: String = left.color if rng.randi_range(0, 1) == 0 else right.color
+		if rarity > 0:
+			color = "%s / %s" % [left.color, right.color]
+		data.discoveries[id] = {
+			"id":id, "name":recipe.name, "group":group, "species":left.species, "parents":[a.id,b.id],
+			"color":color, "shape":"Espata" if group == "anthurium" else "Hoja dentada",
+			"size":inherit_number(left, right, "size", 100, rarity, 65, 145), "speed":speed,
+			"resistance":inherit_number(left, right, "resistance", 70, rarity, 30, 100),
+			"fertility":inherit_number(left, right, "fertility", 70, rarity, 30, 100), "variegated":rarity >= 2,
+			"proposed_rarity":["common","uncommon","rare","legendary"][rarity],
+			"sell":roundi(rules.base_value * [1.0,1.5,3.0,8.0][rarity]),
+			"growth_minutes":maxf(5, (left.growth_minutes + right.growth_minutes) * 0.5 * 100 / speed),
+		}
+		data.xp += 15
+		sync_slots()
+	add(id, 1)
+	return id
+
+func inherit_number(left: Dictionary, right: Dictionary, characteristic: String, baseline: int, mutation_level: int, minimum: int, maximum: int) -> int:
+	var a: int = left.get(characteristic, baseline)
+	var b: int = right.get(characteristic, baseline)
+	var range_size := 10 + 5 * mutation_level
+	return clampi(roundi((a + b) * 0.5) + rng.randi_range(-range_size, range_size), minimum, maximum)
+
+func cross_adenium(first: int, second: int, variety: String) -> String:
 	if first == second or variety.strip_edges().is_empty():
 		return ""
 	var a = data.plants[first]

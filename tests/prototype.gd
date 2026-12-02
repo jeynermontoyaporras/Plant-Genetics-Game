@@ -11,7 +11,7 @@ func check(condition: bool, message: String) -> void:
 
 func _initialize() -> void:
 	var game := State.new(PATH)
-	check(game.catalog.size() == 20 and State.GROUPS.size() == 5, "Catálogo completo")
+	check(game.catalog.size() == 28 and State.GROUPS.size() == 7, "Catálogo completo")
 	check(game.data.coins == 100 and game.data.plants.size() == 4, "Saldo y espacios iniciales")
 	check(not game.buy("monstera_4"), "Bloqueo de rareza")
 	check(not game.plant(0,"philodendron_1"), "No se planta sin inventario")

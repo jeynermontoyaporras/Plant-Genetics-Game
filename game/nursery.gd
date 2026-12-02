@@ -30,13 +30,14 @@ var last_tick := 0
 var checkpoint := 0
 var stages: Array[int] = []
 var hero: Texture2D
-const PACK := "res://art/pack-v1/"
+const PACK := "res://art/pack-v2/"
 const POT_ART := {"Plástico":"plastic", "Barro":"clay", "Cerámica":"ceramic", "Inteligente":"smart"}
 const STAGE_ART := ["propagule", "sprout", "young", "adult"]
 const ZOOM_LEVELS := [0.78, 1.0, 1.18]
 var zoom_level := 1
 var plant_art: Dictionary = {}
 var mission_art: Texture2D
+var dark_art: Texture2D
 var table_art: Texture2D
 var greenhouse: TextureRect
 var detail_visible := false
@@ -50,12 +51,15 @@ func _ready() -> void:
 	last_tick = Time.get_ticks_msec()
 	hero = load(PACK + "greenhouse.png")
 	mission_art = load(PACK + "ui/mission.png")
-	for id in ["logo", "nursery", "shop", "genetics", "collection", "market", "missions", "events", "gift", "awards", "settings"]:
+	dark_art = load(PACK + "ui/dark.png")
+	for id in ["missions", "events", "awards", "settings"]:
 		icons[id] = load("res://art/hud/%s.png" % id)
-	for id in ["water", "coins", "sprout", "gift"]:
+	for id in ["logo", "water", "coins", "sprout", "gift", "plant", "water_action", "fertilize", "breed"]:
 		icons[id] = load(PACK + "ui/%s.png" % id)
+	for id in ["nursery", "shop", "genetics", "collection", "market"]:
+		icons[id] = load(PACK + "ui/nav_%s.png" % id)
 	table_art = load(PACK + "table.png")
-	for group in State.GROUPS:
+	for group in ["monstera", "adenium", "zz", "philodendron", "cactus"]:
 		var textures: Array[Texture2D] = []
 		for stage in STAGE_ART:
 			textures.append(load(PACK + "stages/%s_%s.png" % [group, stage]))
@@ -135,7 +139,12 @@ func action(parent: Node, title: String, callback: Callable, enabled := true, st
 func card(parent: Node, light := false) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	panel.add_theme_stylebox_override("panel", flat(Color("#f5e3ba"), 16, Color("#ba873b")) if light else flat(Color("#162d25"), 14, Color("#355345")))
+	var skin := StyleBoxTexture.new()
+	skin.texture = mission_art if light else dark_art
+	for side_index in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		skin.set_texture_margin(side_index, 10)
+		skin.set_content_margin(side_index, 10)
+	panel.add_theme_stylebox_override("panel", skin)
 	parent.add_child(panel)
 	return stack(panel)
 
@@ -194,22 +203,30 @@ func build_shell() -> void:
 	var tabs := ["Vivero", "Tienda", "Genética", "Colección", "Mercado"]
 	var tab_icons := ["nursery", "shop", "genetics", "collection", "market"]
 	for index in range(tabs.size()):
-		nav.append(icon_button(footer, tab_icons[index], tabs[index], open_tab.bind(index), 47, 73))
+		var button := action(footer, "", open_tab.bind(index))
+		button.tooltip_text = tabs[index]
+		button.custom_minimum_size.y = 73
+		var graphic := picture(button, icons[tab_icons[index]])
+		graphic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		nav.append(button)
 	plant_shortcut = action(self, "+\nPlantar", begin_planting, true, true)
 	plant_shortcut.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	plant_shortcut.offset_left = -83
 	plant_shortcut.offset_right = -10
 	plant_shortcut.offset_top = -168
 	plant_shortcut.offset_bottom = -95
+	plant_shortcut.tooltip_text = "Plantar"
 	plant_shortcut.add_theme_font_size_override("font_size", 15)
+	var plant_artwork := picture(plant_shortcut, icons.plant)
+	plant_artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for style_name in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_focus_color"]:
+		plant_shortcut.add_theme_color_override(style_name, Color.TRANSPARENT)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := flat(Color("#16612c") if state != "disabled" else Color("#364e3b"), 36, Color("#d3f06e"))
 		style.set_border_width_all(2)
 		style.content_margin_left = 0
 		style.content_margin_right = 0
 		plant_shortcut.add_theme_stylebox_override(state, style)
-	plant_shortcut.add_theme_color_override("font_color", Color.WHITE)
-	plant_shortcut.add_theme_color_override("font_hover_color", Color.WHITE)
 
 func currency_label(parent: Node, color: Color) -> Label:
 	var line := label(parent, "", 16, color)
@@ -302,6 +319,7 @@ func render(reset_scroll := false) -> void:
 	gems.tooltip_text = "Gemas de juego"
 	plant_shortcut.visible = tab == 0
 	plant_shortcut.disabled = not game.data.plants.has(null)
+	plant_shortcut.modulate.a = 0.45 if plant_shortcut.disabled else 1.0
 	coins.tooltip_text = "Monedas virtuales"
 	var level := game.level()
 	var target: int = State.XP[mini(level + 1, State.XP.size() - 1)]
@@ -342,12 +360,19 @@ func plant_status(p: Dictionary) -> String:
 func growth(p: Dictionary) -> float:
 	return clampf(100.0 * (1.0 - p.left / p.total), 0.0, 100.0)
 
-func meter(parent: Node, track: Color, fill: Color, height: int) -> ProgressBar:
+func meter(parent: Node, track: Color, fill: Color, height: int, textured := false) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size.y = height
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for style_name in ["background", "fill"]:
+		if textured:
+			var skin := StyleBoxTexture.new()
+			skin.texture = load(PACK + ("ui/progress_bg.png" if style_name == "background" else "ui/progress_fill.png"))
+			skin.set_texture_margin(SIDE_LEFT, 6)
+			skin.set_texture_margin(SIDE_RIGHT, 6)
+			bar.add_theme_stylebox_override(style_name, skin)
+			continue
 		var style := flat(track if style_name == "background" else fill, 6)
 		style.content_margin_top = 0
 		style.content_margin_bottom = 0
@@ -357,7 +382,7 @@ func meter(parent: Node, track: Color, fill: Color, height: int) -> ProgressBar:
 
 func watch_plant(parent: Node, slot: int, p: Dictionary) -> void:
 	var status := label(parent, plant_status(p), 13, INK)
-	var bar := meter(parent, Color("#dac49a"), Color("#537e2d"), 9)
+	var bar := meter(parent, Color("#dac49a"), Color("#537e2d"), 9, true)
 	bar.value = growth(p)
 	live.append({"slot":slot,"label":status,"stage":game.stage(p),"bar":bar})
 
@@ -370,10 +395,13 @@ func picture(parent: Control, texture: Texture2D) -> TextureRect:
 	parent.add_child(view)
 	return view
 
-func planted_texture(group: String, stage: int, pot: String) -> Texture2D:
+func planted_texture(item: Dictionary, stage: int, pot: String) -> Texture2D:
+	if game.cross_rules.has(item.group):
+		var folder := "varieties" if not POT_ART.has(pot) else "upgrades/" + str(POT_ART[pot])
+		return load(PACK + "%s/%s.png" % [folder, item.id])
 	if POT_ART.has(pot):
-		return load(PACK + "upgrades/%s/%s_%s.png" % [POT_ART[pot], group, STAGE_ART[stage]])
-	return plant_art[group][stage]
+		return load(PACK + "upgrades/%s/%s_%s.png" % [POT_ART[pot], item.group, STAGE_ART[stage]])
+	return plant_art[item.group][stage]
 
 func plot_badge(plant: Dictionary) -> Texture2D:
 	if plant.water < 25:
@@ -435,7 +463,7 @@ func bench_plot(row: BoxContainer, slot: int, zoom: float, height: int, surface:
 	var item := game.info(plant.id)
 	var stage := game.stage(plant)
 	var size_px := roundi([80, 114, 142, 172][stage] * zoom)
-	var sprite := picture(hit, planted_texture(item.group, stage, plant.pot))
+	var sprite := picture(hit, planted_texture(item, stage, plant.pot))
 	sprite.name = "Plant"
 	sprite.anchor_left = 0.5
 	sprite.anchor_right = 0.5
@@ -493,12 +521,6 @@ func nursery_overview() -> void:
 	var side := stack(overview)
 	side.custom_minimum_size.x = 149
 	var mission := card(side, true)
-	var skin := StyleBoxTexture.new()
-	skin.texture = mission_art
-	for side_index in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		skin.set_texture_margin(side_index, 10)
-		skin.set_content_margin(side_index, 10)
-	mission.get_parent().add_theme_stylebox_override("panel", skin)
 	mission.add_theme_constant_override("separation", 3)
 	plot_label(mission, "Misión del día", 16, INK)
 	for entry in mission_lines():
@@ -604,7 +626,7 @@ func show_events() -> void:
 	var remaining := clampi(transition - int(Time.get_unix_time_from_system()), 0, 86400)
 	var schedule := "%d h %02d min" % [remaining / 3600, (remaining % 3600) / 60]
 	if game.festival_active():
-		label(form, "+30% de probabilidad relativa de mutación rara en los cruces.
+		label(form, "+30% de probabilidad relativa de mutación rara en cruces de adenios.
 Termina en " + schedule)
 	else:
 		label(form, "El próximo festival empieza en " + schedule + ".")
@@ -645,7 +667,7 @@ func plant_details() -> void:
 		return
 	var item := game.info(chosen.id)
 	var summary := stack(detail, false)
-	var thumbnail := picture(summary, planted_texture(item.group, game.stage(chosen), chosen.pot))
+	var thumbnail := picture(summary, planted_texture(item, game.stage(chosen), chosen.pot))
 	thumbnail.custom_minimum_size = Vector2(74, 74)
 	var facts := stack(summary) as VBoxContainer
 	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -675,6 +697,14 @@ func plant_details() -> void:
 func care_action(parent: Node, title: String, callback: Callable, color: Color, enabled := true) -> void:
 	var button := action(parent, title, callback, enabled)
 	button.add_theme_font_size_override("font_size", 13)
+	var illustrated: String = {"Regar":"water_action", "Fertilizar":"fertilize", "Reproducir":"breed"}.get(title, "")
+	if not illustrated.is_empty():
+		button.custom_minimum_size.y = 59
+		var artwork := picture(button, icons[illustrated])
+		artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		artwork.modulate.a = 1.0 if enabled else 0.42
+		for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_focus_color"]:
+			button.add_theme_color_override(color_name, Color.TRANSPARENT)
 	for style_name in ["normal", "hover", "pressed", "disabled"]:
 		var tone := color
 		match style_name:
@@ -842,7 +872,7 @@ func shop_row(id: String, title: String, description: String, price: int, unlock
 	var details := slot
 	if not item.is_empty():
 		var row := stack(slot, false)
-		var thumb := picture(row, plant_art[item.group][3])
+		var thumb := picture(row, planted_texture(item, 3, "Básica"))
 		thumb.custom_minimum_size = Vector2(68, 68)
 		details = stack(row) as VBoxContainer
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -856,44 +886,73 @@ func shop_row(id: String, title: String, description: String, price: int, unlock
 
 func genetics() -> void:
 	heading("Genética", "Reproducí plantas adultas y registrá nuevas variedades.")
-	var adults: Array[int] = []
+	var adults := {"adenium":[], "anthurium":[], "coleus":[]}
 	for slot in range(game.data.plants.size()):
-		var p = game.data.plants[slot]
-		if p == null or game.stage(p) != 3:
+		var plant = game.data.plants[slot]
+		if plant == null or game.stage(plant) != 3:
 			continue
-		var item := game.info(p.id)
+		var item := game.info(plant.id)
 		var panel := card(body)
-		label(panel, "%s · Espacio %d" % [item.name,slot + 1], 20)
-		if item.group == "adenium":
-			if not p.crossed:
-				adults.append(slot)
-			label(panel, "Polinización agotada" if p.crossed else ("Disponible · floración mejorada" if p.bloom else "Disponible para cruce"), 15, MUTED)
-		else:
-			var price := maxi(4, roundi(item.sell * 0.55))
-			action(panel, "%s · %d monedas" % [State.METHODS[item.group],price], func(): commit(game.clone_plant(slot),"Recibiste material para plantar."), not p.cloned and game.data.coins >= price)
-	var cross_box := card(body)
-	label(cross_box, "Cruce de adenios", 22)
-	if adults.size() < 2:
-		label(cross_box, "Necesitás dos adenios adultos disponibles para polinizar.", 16, MUTED)
+		label(panel, "%s · Espacio %d" % [item.name, slot + 1], 20)
+		if adults.has(item.group):
+			if not plant.crossed:
+				adults[item.group].append(slot)
+			label(panel, "Ya participó en un cruce" if plant.crossed else ("Disponible · floración mejorada" if plant.bloom else "Disponible para cruces compatibles"), 15, MUTED)
+		if item.group != "adenium":
+			var price := game.clone_cost(plant.id)
+			action(panel, "%s · %d monedas" % [State.METHODS[item.group], price], func(): commit(game.clone_plant(slot), "Recibiste material para plantar."), not plant.cloned and game.data.coins >= price)
+	for group in adults:
+		cross_panel(group, adults[group])
+
+func parent_label(slot: int) -> String:
+	return "%s · Espacio %d" % [game.info(game.data.plants[slot].id).name, slot + 1]
+
+func cross_panel(group: String, adults: Array) -> void:
+	var box := card(body)
+	label(box, "Cruce · " + str(State.GROUPS[group]), 22)
+	var pairs: Dictionary = {}
+	for first in adults:
+		var compatible := adults.filter(func(second): return game.valid_pair(first, second))
+		if not compatible.is_empty():
+			pairs[first] = compatible
+	if pairs.is_empty():
+		label(box, "Necesitás dos plantas adultas compatibles y disponibles.", 16, MUTED)
 		return
-	var choices := adults.map(func(slot): return "%s · Espacio %d" % [game.info(game.data.plants[slot].id).name,slot + 1])
-	var a := dropdown(cross_box, choices)
-	var b := dropdown(cross_box, choices)
-	b.select(1)
-	var variety := LineEdit.new()
-	variety.placeholder_text = "Nombre de la nueva variedad"
-	variety.max_length = 32
-	variety.custom_minimum_size.y = 44
-	cross_box.add_child(variety)
-	var button := action(cross_box, "Polinizar", func():
-		var id := game.cross(adults[a.selected], adults[b.selected], variety.text)
-		commit(not id.is_empty(), "Descubriste una variedad. Su semilla está en inventario.", "Elegí dos plantas distintas, escribí un nombre y revisá el saldo."), true, true)
-	var update := func():
-		var total: int = game.info(game.data.plants[adults[a.selected]].id).sell + game.info(game.data.plants[adults[b.selected]].id).sell
-		button.text = "Polinizar · %d monedas" % maxi(12, roundi(total * 0.45))
-	a.item_selected.connect(func(_index): update.call())
-	b.item_selected.connect(func(_index): update.call())
-	update.call()
+	var first_slots := pairs.keys()
+	var a := dropdown(box, first_slots.map(parent_label))
+	var b := dropdown(box, [])
+	var variety: LineEdit
+	if group == "adenium":
+		variety = LineEdit.new()
+		variety.placeholder_text = "Nombre de la nueva variedad"
+		variety.max_length = 32
+		variety.custom_minimum_size.y = 44
+		box.add_child(variety)
+	else:
+		label(box, "El cruce puede descubrir una variedad. El resultado depende de la herencia y la mutación.", 14, MUTED)
+	var button := action(box, "Polinizar", func():
+		var first: int = first_slots[a.selected]
+		var second: int = pairs[first][b.selected]
+		var result := game.cross(first, second, variety.text if group == "adenium" else "")
+		var message := "El cruce se realizó sin un descubrimiento."
+		if not result.is_empty() and result != State.NO_DISCOVERY:
+			message = "Recibiste material de %s." % game.info(result).name
+		commit(not result.is_empty(), message, "Revisá los progenitores, el nombre y el saldo."),
+		true, true)
+	var update_price := func():
+		var first: int = first_slots[a.selected]
+		var price := game.cross_cost(first, pairs[first][b.selected])
+		button.text = "Polinizar · %d monedas" % price
+		button.disabled = game.data.coins < price
+	var update_second := func():
+		b.clear()
+		for slot in pairs[first_slots[a.selected]]:
+			b.add_item(parent_label(slot))
+		b.select(0)
+		update_price.call()
+	a.item_selected.connect(func(_index): update_second.call())
+	b.item_selected.connect(func(_index): update_price.call())
+	update_second.call()
 
 func collection() -> void:
 	heading("Colección", "%d variedades cultivadas · %d descubrimientos" % [game.data.seen.size(),game.data.discoveries.size()])
@@ -912,7 +971,7 @@ func collection() -> void:
 			continue
 		var panel := card(body)
 		var row := stack(panel, false)
-		var miniature := picture(row, plant_art[item.group][3])
+		var miniature := picture(row, planted_texture(item, 3, "Básica"))
 		miniature.custom_minimum_size = Vector2(66, 66)
 		var facts := stack(row) as VBoxContainer
 		facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
