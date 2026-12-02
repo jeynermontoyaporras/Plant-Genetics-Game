@@ -24,6 +24,9 @@ var nav: Array[Button] = []
 var tab := 0
 var selected := 0
 var shop_mode := 0
+var shop_family := "philodendron"
+var shop_order := {}
+var shop_checkout: Button
 var group_filter := ""
 var notice_text := ""
 var last_tick := 0
@@ -175,14 +178,14 @@ func build_shell() -> void:
 	logo.custom_minimum_size = Vector2(104, 78)
 	var level_panel := card(header)
 	level_panel.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	decorate(level_panel, Color("#103c39"), Color("#72b49d"))
+	decorate(level_panel, Color("#30251f"), Color("#ad8150"))
 	level_panel.alignment = BoxContainer.ALIGNMENT_CENTER
 	level_panel.add_theme_constant_override("separation", 4)
 	progress = label(level_panel, "", 14, Color.WHITE)
 	progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	xp_bar = meter(level_panel, Color("#042c36"), Color("#33b8ee"), 10)
+	xp_bar = meter(level_panel, Color("#1d1816"), Color("#e2b56a"), 10)
 	var balances := card(header)
-	decorate(balances, Color("#152625"), GOLD)
+	decorate(balances, Color("#30251f"), GOLD)
 	balances.alignment = BoxContainer.ALIGNMENT_CENTER
 	balances.add_theme_constant_override("separation", 2)
 	coins = currency_label(balances, GOLD)
@@ -200,6 +203,7 @@ func build_shell() -> void:
 	root.add_child(scroll)
 	body = stack(scroll)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_checkout = action(root, "", checkout_plants, false, true)
 	notice = label(root, "", 14, GOLD)
 	var footer := stack(root, false)
 	footer.add_theme_constant_override("separation", 4)
@@ -330,6 +334,16 @@ func render(reset_scroll := false) -> void:
 	xp_bar.value = 100.0 if level == State.XP.size() - 1 else 100.0 * (game.data.xp - State.XP[level]) / (target - State.XP[level])
 	notice.text = notice_text
 	notice.visible = not notice_text.is_empty()
+	shop_checkout.visible = tab == 1 and shop_mode == 0
+	if shop_checkout.visible:
+		var quantity := 0
+		for count in shop_order.values():
+			quantity += int(count)
+		var total := game.plant_order_total(shop_order)
+		shop_checkout.text = "Elegí las plantas que querés comprar" if quantity == 0 else "Comprar %d · %d monedas" % [quantity, total]
+		if total > game.data.coins:
+			shop_checkout.text = "%d monedas · Saldo insuficiente" % total
+		shop_checkout.disabled = total <= 0 or total > game.data.coins
 	for i in range(nav.size()):
 		var nav_style := flat(Color("#196a29") if tab == i else Color("#31251c"), 13, Color("#d9ff90") if tab == i else Color("#b18a54"))
 		nav_style.set_border_width_all(2)
@@ -892,19 +906,103 @@ func store() -> void:
 	var bar := stack(body, false)
 	var tabs := ["Plantas","Abonos","Macetas","Sustratos"]
 	for index in range(tabs.size()):
-		action(bar, tabs[index], func(): shop_mode = index; render(true), true, index == shop_mode)
+		var category := action(bar, tabs[index], func(): shop_mode = index; render(true), true, index == shop_mode)
+		style_shop_category(category, index == shop_mode)
 	if shop_mode == 0:
-		var order := ["philodendron_1"]
+		var families := {}
 		for id in game.catalog:
-			if id != "philodendron_1":
-				order.append(id)
-		for id in order:
-			var item := game.info(id)
-			shop_row(id, item.name, "%s · %s · %d min" % [item.species, State.METHODS[item.group], int(item.growth_minutes)], item.buy, game.unlocked(id))
+			var group: String = game.catalog[id].group
+			if not families.has(group):
+				families[group] = []
+			families[group].append(id)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 6)
+		body.add_child(grid)
+		for group in State.GROUPS:
+			if not families.has(group):
+				continue
+			var exemplar := game.info(families[group][0])
+			var tile := action(grid, State.GROUPS[group], open_shop_family.bind(group), true, group == shop_family)
+			style_shop_category(tile, group == shop_family)
+			tile.icon = planted_texture(exemplar, 3, "Básica")
+			tile.expand_icon = true
+			tile.custom_minimum_size.y = 50
+			tile.add_theme_constant_override("icon_max_width", 34)
+		label(body, State.GROUPS[shop_family], 20, GOLD)
+		for id in families[shop_family]:
+			plant_shop_row(id)
 		return
 	var stock: Dictionary = [State.FERTILIZERS, State.POTS, State.SOILS][shop_mode - 1]
 	for item in stock:
-		shop_row(item, item, "", stock[item], true)
+		var slot := card(body)
+		label(slot, item, 20)
+		action(slot, "Comprar · %d monedas" % stock[item], buy_from_shop.bind(item, item), game.data.coins >= stock[item])
+
+func open_shop_family(group: String) -> void:
+	shop_family = group
+	render(true)
+
+func style_shop_category(button: Button, active: bool) -> void:
+	button.add_theme_stylebox_override("normal", flat(Color("#d7ad62") if active else Color("#342820"), 10, Color("#a0784e")))
+	button.add_theme_stylebox_override("hover", flat(Color("#ebc47e") if active else Color("#503929"), 10, GOLD))
+	button.add_theme_stylebox_override("pressed", flat(Color("#8d653b"), 10, GOLD))
+
+func plant_shop_row(id: String) -> void:
+	var item := game.info(id)
+	var row := stack(card(body), false)
+	var thumb := picture(row, planted_texture(item, 3, "Básica"))
+	thumb.custom_minimum_size = Vector2(62, 66)
+	var details := stack(row)
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label(details, item.name, 17)
+	label(details, "%d monedas" % item.buy if game.unlocked(id) else "Se desbloquea al subir de nivel", 14, MUTED)
+	if game.unlocked(id):
+		var controls := stack(row, false)
+		controls.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var quantity := int(shop_order.get(id, 0))
+		var remove := action(controls, "−", change_shop_order.bind(id, -1), quantity > 0)
+		remove.tooltip_text = "Quitar " + item.name
+		label(controls, str(quantity), 16).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var add_one := action(controls, "+", change_shop_order.bind(id, 1), quantity < 99)
+		add_one.tooltip_text = "Agregar " + item.name
+
+func change_shop_order(id: String, change: int) -> void:
+	var quantity := clampi(int(shop_order.get(id, 0)) + change, 0, 99)
+	if quantity == 0:
+		shop_order.erase(id)
+	else:
+		shop_order[id] = quantity
+	render()
+
+func checkout_plants() -> void:
+	if not game.buy_plants(shop_order):
+		commit(false, "")
+		return
+	var planted := 0
+	var stored := 0
+	var first_space := -1
+	for id in shop_order:
+		for unit in range(shop_order[id]):
+			var space: int = selected if game.data.plants[selected] == null else game.data.plants.find(null)
+			if space >= 0 and game.plant(space, id):
+				if first_space < 0:
+					first_space = space
+				planted += 1
+			else:
+				stored += 1
+	shop_order.clear()
+	if first_space >= 0:
+		tab = 0
+		selected = first_space
+		detail_visible = planted == 1
+	var summary := "%d plantadas" % planted
+	if stored > 0:
+		summary = "%d en inventario" % stored if planted == 0 else "%s · %d en inventario" % [summary, stored]
+	commit(true, summary)
+	if planted == 1:
+		reveal_care_panel()
 
 func buy_from_shop(id: String, title: String) -> void:
 	if not game.buy(id):
@@ -922,24 +1020,6 @@ func buy_from_shop(id: String, title: String) -> void:
 		commit(true, "%s quedó en inventario. Liberá un espacio para plantar." % title)
 		return
 	commit(true, "Compraste " + title + ".")
-
-func shop_row(id: String, title: String, description: String, price: int, unlocked: bool) -> void:
-	var slot := card(body)
-	var item := game.info(id)
-	var details := slot
-	if not item.is_empty():
-		var row := stack(slot, false)
-		var thumb := picture(row, planted_texture(item, 3, "Básica"))
-		thumb.custom_minimum_size = Vector2(68, 68)
-		details = stack(row) as VBoxContainer
-		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label(details, title, 20)
-	if not description.is_empty():
-		label(details, description, 14, MUTED)
-	var caption := "Comprar · %d monedas" % price
-	if not item.is_empty() and game.data.plants.has(null):
-		caption = "Comprar y plantar · %d monedas" % price
-	action(slot, caption if unlocked else "Se desbloquea al subir de nivel", buy_from_shop.bind(id, title), unlocked and game.data.coins >= price)
 
 func genetics() -> void:
 	heading("Genética", "Reproducí plantas adultas y registrá nuevas variedades.")

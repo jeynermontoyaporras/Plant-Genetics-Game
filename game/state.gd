@@ -65,6 +65,23 @@ func buy(item: String) -> bool:
 	add(item, 1)
 	return true
 
+func plant_order_total(order: Dictionary) -> int:
+	var total := 0
+	for id in order:
+		if not catalog.has(id) or not unlocked(id) or not order[id] is int or order[id] <= 0:
+			return -1
+		total += int(catalog[id].buy) * order[id]
+	return total
+
+func buy_plants(order: Dictionary) -> bool:
+	var total := plant_order_total(order)
+	if total <= 0 or data.coins < total:
+		return false
+	data.coins -= total
+	for id in order:
+		add(id, order[id])
+	return true
+
 func plant(slot: int, id: String) -> bool:
 	if slot < 0 or slot >= data.plants.size() or data.plants[slot] != null or count(id) < 1 or info(id).is_empty():
 		return false

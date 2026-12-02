@@ -60,10 +60,16 @@ func verify() -> void:
 	ok = screen.tab == 1 and ok
 	await process_frame
 	await process_frame
-	var buy_button := button(screen.body, "Comprar y plantar · 10 monedas")
+	var buy_button := button(screen.body, "+")
 	ok = buy_button != null and swipe_over(buy_button, screen) and screen.game.data.coins == 100 and ok
 	ok = not screen.scroll.get_v_scroll_bar().visible and ok
-	ok = press(screen.body, "Comprar y plantar · 10 monedas") and ok
+	ok = press(screen.body, "+") and ok
+	ok = press(screen.body, "Monsteras") and ok
+	ok = press(screen.body, "+") and ok
+	ok = screen.shop_order.size() == 2 and screen.shop_checkout.text.begins_with("Comprar 2") and ok
+	ok = press(screen.body, "−") and press(screen.body, "Filodendros") and ok
+	ok = screen.shop_checkout.text == "Comprar 1 · 10 monedas" and ok
+	ok = press(screen.root, "Comprar 1 · 10 monedas") and ok
 	var plot: Button = screen.body.find_child("Bench0", true, false)
 	ok = screen.tab == 0 and screen.game.count("philodendron_1") == 0 and plot != null and ok
 	var initial_texture: Texture2D = plot.get_node("Plant").texture
@@ -137,6 +143,19 @@ func verify() -> void:
 	ok = screen.scroll.scroll_vertical > 1000 and ok
 	last_plot.pressed.emit()
 	ok = screen.selected == 63 and press(screen.body, "Regar") and ok
+	screen.selected = 0
+	for slot in range(2, 64):
+		screen.game.data.plants[slot] = screen.game.data.plants[63].duplicate()
+	screen.game.data.coins = 1
+	screen.open_tab(1)
+	ok = press(screen.body, "+") and press(screen.body, "+") and press(screen.body, "Monsteras") and press(screen.body, "+") and ok
+	ok = screen.shop_checkout.disabled and not screen.game.buy_plants(screen.shop_order) and screen.game.data.coins == 1 and ok
+	screen.game.data.coins = 100
+	screen.render()
+	var charge: int = screen.game.plant_order_total(screen.shop_order)
+	ok = press(screen.root, "Comprar 3") and ok
+	ok = screen.game.data.coins == 100 - charge and screen.shop_order.is_empty() and not screen.game.data.plants.has(null) and ok
+	ok = screen.game.count("monstera_1") == 1 and screen.game.count("philodendron_1") == 0 and ok
 	screen.queue_free()
 	await process_frame
 	for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:
