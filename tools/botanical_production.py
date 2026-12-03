@@ -244,8 +244,8 @@ def proofs(work, only_pending=False):
             sprite.thumbnail((190, 154), Image.Resampling.LANCZOS)
             x, y = (index % 4) * 200, (index // 4) * 180
             sheet.paste(sprite, (x + 5, y), sprite)
-            text = item["id"] + " / " + item["stage"]
-            draw.text((x + 5, y + 155), text, fill=ink)
+            draw.text((x + 5, y + 154), item["id"], fill=ink)
+            draw.text((x + 5, y + 165), item["stage"], fill=ink)
         sheet.save(work / f"revision-{name}{'-pendiente' if only_pending else ''}.jpg", quality=91)
 
 def main():
