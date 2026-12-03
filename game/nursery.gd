@@ -745,6 +745,8 @@ func show_security_event() -> void:
 	var form := overlay_form("ShipmentEvent")
 	var layer := form.get_parent().get_parent().get_parent()
 	label(form, "Dos sospechosos en el vivero", 22, GOLD)
+	var portraits := picture(form, preload("res://art/events/mara-nico.jpg"))
+	portraits.custom_minimum_size.y = 152
 	label(form, "Mara dice que vino a ver la exhibición. Nico dice que vino por un envío.", 15)
 	var culprit := game.shipment_suspect()
 	label(form, "Pista del jardinero · %s intentó llevarse el pedido de muestra." % ("La visitante de sombrero lila" if culprit == "Mara" else "El visitante con gorra de reparto"), 15, MUTED)
