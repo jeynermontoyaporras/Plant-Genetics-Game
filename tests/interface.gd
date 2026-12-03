@@ -111,6 +111,7 @@ func verify() -> void:
 	screen.open_tab(4)
 	ok = press(screen.body, "Reclamar · 5 monedas") and ok
 	ok = press(screen.body, "Simular recompensa") and ok
+	ok = not screen.game.data.ad and press(screen.get_node("RewardOffer"), "Simular anuncio") and screen.game.data.ad and ok
 	screen.open_tab(0)
 	ok = button(screen.body, "Vender · 25").disabled and ok
 	screen.game.advance(301.0)

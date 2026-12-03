@@ -14,6 +14,8 @@ const TRAIT_ORDERS := {"variegated": "Follaje variegado", "double": "Adenio de f
 const WATER_PACK := "Paquete de riego"
 const WATER_PACK_PRICE := 15
 const DRY_WATER := 25.0
+const GUARD_PRICE := 8
+const THIEVES := ["Mara", "Nico"]
 const FERTILIZERS = {"Crecimiento":10, "Revitalizante":15, "Floración":25, "Premium":50}
 const POTS = {"Plástico":5, "Barro":15, "Cerámica":30, "Inteligente":100}
 const SOILS = {"Tierra orgánica":5, "Fibra de coco":8, "Perlita":10, "Arena gruesa":5, "Corteza de pino":12, "Humus":15}
@@ -163,6 +165,43 @@ func use_water_pack() -> int:
 		water(slot)
 	return slots.size()
 
+func rewarded_water() -> int:
+	if data.daily.get("ad_water", false):
+		return 0
+	var slots := dry_slots()
+	if slots.is_empty():
+		return 0
+	for slot in slots:
+		water(slot)
+	data.daily.ad_water = true
+	return slots.size()
+
+func security_event_today() -> bool:
+	return level() >= 1 and int(data.day) % 3 == 0
+
+func security_event_pending() -> bool:
+	return security_event_today() and not data.daily.get("shipment_protected", false)
+
+func shipment_suspect() -> String:
+	return THIEVES[(int(data.day) / 3) % THIEVES.size()]
+
+func identify_thief(name: String) -> bool:
+	if not security_event_pending() or name != shipment_suspect():
+		return false
+	data.daily.shipment_protected = true
+	return true
+
+func hire_guard(rewarded: bool) -> bool:
+	if not security_event_pending() or (not rewarded and data.coins < GUARD_PRICE):
+		return false
+	if not rewarded:
+		data.coins -= GUARD_PRICE
+	data.daily.shipment_protected = true
+	return true
+
+func trait_order_bonus() -> int:
+	return 0 if security_event_pending() else 12
+
 func trait_order_slot(trait_id: String) -> int:
 	for slot in range(data.plants.size()):
 		var plant = data.plants[slot]
@@ -181,7 +220,7 @@ func fill_trait_order(trait_id: String) -> bool:
 	var slot := trait_order_slot(trait_id)
 	if slot < 0 or not sell(slot):
 		return false
-	data.coins += 12
+	data.coins += trait_order_bonus()
 	data.daily.trait_orders.append(trait_id)
 	return true
 
@@ -469,6 +508,16 @@ func accelerate(slot: int) -> bool:
 	p.left = maxf(0, p.left - 600)
 	return true
 
+func rewarded_acceleration(slot: int) -> bool:
+	if slot < 0 or slot >= data.plants.size() or data.daily.get("ad_acceleration", false):
+		return false
+	var plant = data.plants[slot]
+	if plant == null or plant.left <= 0:
+		return false
+	plant.left = maxf(0, plant.left - 600)
+	data.daily.ad_acceleration = true
+	return true
+
 func claim_mission() -> bool:
 	if not data.watered or data.mission:
 		return false
@@ -522,6 +571,9 @@ func usable(candidate: Variant) -> bool:
 			return false
 		if not daily.get("trait_orders", []) is Array:
 			return false
+		for key in ["ad_water", "ad_acceleration", "shipment_protected"]:
+			if not daily.get(key, false) is bool:
+				return false
 		for key in ["sales", "crosses"]:
 			var count: Variant = daily.get(key)
 			if not (count is int or count is float) or count < 0:

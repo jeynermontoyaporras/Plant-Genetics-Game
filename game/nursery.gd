@@ -602,7 +602,7 @@ func nursery_overview() -> void:
 		style.content_margin_left = 2
 		style.content_margin_right = 2
 		claim.add_theme_stylebox_override(state, style)
-	var event := action(side, "Evento especial\nMutaciones muy raras +30%" if game.festival_active() else "Evento especial\nPróximo festival", show_events)
+	var event := action(side, "Pedido en peligro\nRevisar el envío" if game.security_event_pending() else ("Evento especial\nMutaciones muy raras +30%" if game.festival_active() else "Evento especial\nPróximo festival"), show_events)
 	event.custom_minimum_size.y = 53
 	event.add_theme_font_size_override("font_size", 13)
 	event.add_theme_stylebox_override("normal", flat(Color("#3a105b"), 12, Color("#d78fff")))
@@ -621,6 +621,11 @@ func nursery() -> void:
 		action(body, "Riego general · %d plantas sedientas · %d paquetes" % [thirsty, supplies], water_with_pack, thirsty > 0, true)
 	elif thirsty > 0:
 		action(body, "Paquetes de riego · %d plantas sedientas" % thirsty, open_water_shop)
+	if thirsty > 0 and not game.data.daily.get("ad_water", false):
+		action(body, "Riego general · Anuncio de prueba", func():
+			show_reward_offer("Regar todas las plantas sedientas", func():
+				var watered := game.rewarded_water()
+				commit(watered > 0, "Regaste %d plantas." % watered)))
 	if game.data.xp < 4:
 		label(body, "Primer cultivo · Comprá un filodendro verde y observá su primer brote." if game.data.xp == 0 else "Tu vivero ya está creciendo. Tocá una planta para ver su etapa y cuidarla.", 14, CREAM)
 	var start := (selected / ZONE_SIZE) * ZONE_SIZE
@@ -728,7 +733,52 @@ func show_events() -> void:
 Termina en " + schedule)
 	else:
 		label(form, "El próximo festival empieza en " + schedule + ".")
-	(form.get_parent() as AcceptDialog).popup_centered()
+	var popup := form.get_parent() as AcceptDialog
+	if game.security_event_pending():
+		action(form, "Dos sospechosos en el vivero", func():
+			popup.hide()
+			popup.queue_free()
+			show_security_event(), true, true)
+	popup.popup_centered()
+
+func show_security_event() -> void:
+	var form := overlay_form("ShipmentEvent")
+	var layer := form.get_parent().get_parent().get_parent()
+	label(form, "Dos sospechosos en el vivero", 22, GOLD)
+	label(form, "Mara dice que vino a ver la exhibición. Nico dice que vino por un envío.", 15)
+	var culprit := game.shipment_suspect()
+	label(form, "Pista del jardinero · %s intentó llevarse el pedido de muestra." % ("La visitante de sombrero lila" if culprit == "Mara" else "El visitante con gorra de reparto"), 15, MUTED)
+	label(form, "Mara lleva sombrero lila. Nico lleva gorra de reparto.", 14, MUTED)
+	var response := label(form, "", 14, GOLD)
+	var suspects := stack(form, false)
+	for suspect in State.THIEVES:
+		action(suspects, suspect, func():
+			if not game.identify_thief(suspect):
+				response.text = "Revisá la pista del jardinero."
+				return
+			layer.queue_free()
+			commit(true, "Protegiste el envío. Conservás la bonificación del pedido."))
+	action(form, "Contratar guardia · %d monedas" % State.GUARD_PRICE, func():
+		layer.queue_free()
+		commit(game.hire_guard(false), "La guardia protegió el envío."), game.data.coins >= State.GUARD_PRICE)
+	action(form, "Activar guardia · Anuncio de prueba", func():
+		layer.queue_free()
+		show_reward_offer("Activar la guardia para el pedido de hoy", func():
+			commit(game.hire_guard(true), "La guardia protegió el envío.")))
+	action(form, "Cerrar", layer.queue_free)
+
+func show_reward_offer(reward: String, grant: Callable) -> void:
+	var form := overlay_form("RewardOffer")
+	var layer := form.get_parent().get_parent().get_parent()
+	label(form, "Anuncio de prueba", 22, GOLD)
+	label(form, reward, 17)
+	label(form, "Esta versión simula la recompensa.", 14, MUTED)
+	var buttons := stack(form, false)
+	action(buttons, "Cancelar", layer.queue_free)
+	action(buttons, "Simular anuncio", func():
+		buttons.hide()
+		layer.queue_free()
+		grant.call(), true, true)
 
 func show_awards() -> void:
 	var form := dashboard_dialog("Logros")
@@ -797,6 +847,12 @@ func plant_details() -> void:
 		action(detail, "Regar toda la mesa", func(): commit(game.water_table(selected), "Regaste la mesa.", "La mesa ya tiene suficiente agua."))
 	if not ready and game.data.gems > 0:
 		action(detail, "Acelerar 10 min · 1 gema", func(): commit(game.accelerate(selected), "Aceleraste el crecimiento."))
+	if not ready and not game.data.daily.get("ad_acceleration", false):
+		var slot := selected
+		var day: int = game.data.day
+		action(detail, "Acelerar 10 min · Anuncio de prueba", func():
+			show_reward_offer("Restar 10 minutos a este cultivo", func():
+				commit(game.data.day == day and game.data.plants[slot] == chosen and game.rewarded_acceleration(slot), "Aceleraste el crecimiento.")))
 	if ready and State.POTS.has(chosen.pot):
 		action(detail, "Vender con maceta · %d" % game.value(chosen, true), func(): commit(game.sell(selected, true), "Vendiste la planta con su maceta."))
 
@@ -871,11 +927,9 @@ func dropdown(parent: Node, entries: Array) -> OptionButton:
 	parent.add_child(menu)
 	return menu
 
-func show_repot() -> void:
-	var slot := selected
-	var chosen: Dictionary = game.data.plants[slot]
+func overlay_form(dialog_name: String) -> VBoxContainer:
 	var layer := ColorRect.new()
-	layer.name = "RepotDialog"
+	layer.name = dialog_name
 	layer.color = Color(0.02, 0.09, 0.07, 0.76)
 	add_child(layer)
 	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -884,6 +938,13 @@ func show_repot() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
 	var form := card(center)
 	form.custom_minimum_size.x = minf(340.0, size.x - 56.0)
+	return form
+
+func show_repot() -> void:
+	var slot := selected
+	var chosen: Dictionary = game.data.plants[slot]
+	var form := overlay_form("RepotDialog")
+	var layer := form.get_parent().get_parent().get_parent()
 	label(form, "Trasplantar", 24)
 	var pots: Array = State.POTS.keys().filter(func(pot): return game.count(pot) > 0)
 	var soils: Array = State.SOILS.keys().filter(func(soil): return game.count(soil) > 0)
@@ -1241,7 +1302,10 @@ func market() -> void:
 		var candidate := game.trait_order_slot(trait_id)
 		var fulfilled: bool = trait_id in game.data.daily.trait_orders
 		label(request, "Pedido del día · " + State.TRAIT_ORDERS[trait_id], 19)
-		label(request, "Entregá un ejemplar adulto. Recibís 12 monedas extra y recuperás la maceta.", 14, MUTED)
+		var bonus := game.trait_order_bonus()
+		label(request, "Entregá un ejemplar adulto. Recuperás la maceta." if bonus == 0 else "Entregá un ejemplar adulto. Recibís %d monedas extra y recuperás la maceta." % bonus, 14, MUTED)
+		if game.security_event_pending() and not fulfilled:
+			action(request, "Protegé la bonificación del pedido", show_security_event)
 		var caption: String = "Entregar " + game.info(game.data.plants[candidate].id).name if candidate >= 0 else "Buscá una planta compatible"
 		action(request, "Pedido entregado" if fulfilled else caption, func(): commit(game.fill_trait_order(trait_id), "Entregaste el pedido del día."), not fulfilled and candidate >= 0)
 	var mission := card(body)
@@ -1250,4 +1314,6 @@ func market() -> void:
 	var reward := card(body)
 	label(reward, "Anuncio simulado", 21)
 	label(reward, "Demostración offline · Un abono de crecimiento al día.", 15, MUTED)
-	action(reward, "Abono recibido" if game.data.ad else "Simular recompensa", func(): commit(game.simulated_reward(),"Recibiste un abono de crecimiento."), not game.data.ad)
+	action(reward, "Abono recibido" if game.data.ad else "Simular recompensa", func():
+		show_reward_offer("Recibir un abono de crecimiento", func():
+			commit(game.simulated_reward(), "Recibiste un abono de crecimiento.")), not game.data.ad)

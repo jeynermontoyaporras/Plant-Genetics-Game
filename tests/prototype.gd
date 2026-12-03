@@ -122,6 +122,18 @@ func _initialize() -> void:
 	check(migrated.buy(State.WATER_PACK) and migrated.data.coins == 100 - State.WATER_PACK_PRICE, "Compra del paquete de riego con monedas")
 	check(migrated.use_water_pack() == dry.size() and migrated.data.plants[63].water == 100.0, "Un paquete riega todas las plantas elegibles")
 	check(migrated.buy(State.WATER_PACK) and migrated.use_water_pack() == 0 and migrated.count(State.WATER_PACK) == 1, "El paquete se conserva si nadie necesita riego")
+	migrated.data.plants[63].water = 0.0
+	check(migrated.rewarded_water() == 1 and migrated.rewarded_water() == 0 and migrated.count(State.WATER_PACK) == 1, "Riego por anuncio una vez al día sin consumir el paquete")
+	migrated.data.plants[63].left = 900.0
+	check(migrated.rewarded_acceleration(63) and not migrated.rewarded_acceleration(63) and migrated.data.plants[63].left == 300.0, "Aceleración por anuncio una vez al día")
+	migrated.data.day = 3
+	check(migrated.security_event_pending() and migrated.trait_order_bonus() == 0 and migrated.shipment_suspect() == "Nico", "El evento solo afecta la bonificación")
+	check(not migrated.identify_thief("Mara") and migrated.identify_thief("Nico") and migrated.trait_order_bonus() == 12, "Resolver la pista protege el pedido")
+	migrated.refresh_day(6 * 86400 + 21600)
+	check(migrated.shipment_suspect() == "Mara" and migrated.hire_guard(false) and migrated.trait_order_bonus() == 12, "El segundo personaje rota y se puede contratar vigilancia")
+	migrated.refresh_day(9 * 86400 + 21600)
+	var coins_before: int = migrated.data.coins
+	check(migrated.hire_guard(true) and migrated.data.coins == coins_before and migrated.data.plants[63] != null, "La guardia por anuncio no cuesta monedas y se conservan las plantas")
 	for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:
 		if FileAccess.file_exists(PATH + suffix):
 			DirAccess.remove_absolute(PATH + suffix)
