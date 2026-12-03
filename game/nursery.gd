@@ -1166,7 +1166,7 @@ func demo_cross() -> void:
 			popup.queue_free()
 			show_cross_result(id, demo),
 		true, true)
-	popup.popup_centered()
+	popup.popup_centered(Vector2i(330, 240))
 
 func show_cross_result(id: String, demo: State = null) -> void:
 	var source := game if demo == null else demo
@@ -1179,7 +1179,7 @@ func show_cross_result(id: String, demo: State = null) -> void:
 	label(form, "%s × %s" % [source.info(item.parents[0]).name, source.info(item.parents[1]).name], 16)
 	label(form, "%s · %s" % [item.color, item.shape], 16)
 	label(form, "Material recibido en el inventario" if demo == null else "Cruce de demostración", 14, MUTED)
-	(form.get_parent() as AcceptDialog).popup_centered()
+	(form.get_parent() as AcceptDialog).popup_centered(Vector2i(330, 350))
 
 func collection() -> void:
 	heading("Colección", "%d variedades cultivadas · %d descubrimientos" % [game.data.seen.size(),game.data.discoveries.size()])
