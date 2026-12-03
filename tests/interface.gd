@@ -103,7 +103,7 @@ func verify() -> void:
 	ok = press(repot, "Confirmar") and screen.game.data.plants[0].pot == "Cerámica" and ok
 	ok = screen.game.count("Cerámica") == 0 and screen.game.data.plants[0].soil == "Mezcla básica" and ok
 	plot = screen.body.find_child("Bench0", true, false)
-	ok = plot.get_node("Plant").texture != initial_texture and plot.get_node("Plant").texture == screen.planted_texture(screen.game.info("philodendron_1"), 0, "Cerámica") and ok
+	ok = plot.get_node("Plant").texture != initial_texture and plot.get_node("Plant").texture == screen.planted_texture(screen.game.info("philodendron_1"), screen.game.stage(screen.game.data.plants[0]), "Cerámica") and ok
 	screen.open_tab(2)
 	screen.open_tab(3)
 	var found_miniature: bool = screen.body.get_child(3).find_children("*", "TextureRect", true, false).size() == 1
@@ -119,17 +119,18 @@ func verify() -> void:
 	ok = adult.get_node("Plant").texture == screen.planted_texture(screen.game.info("philodendron_1"), 3, "Cerámica") and adult.get_node("Plant").texture != initial_texture and ok
 	ok = press(screen.body, "Vender con maceta · 51") and ok
 	ok = screen.game.data.coins == 146 and screen.game.count("Cerámica") == 0 and screen.game.data.plants[0] == null and ok
-	for level in [[30,8], [100,16], [280,32], [650,64]]:
+	for level in [[30,8], [100,12], [280,16], [650,16]]:
 		screen.game.data.xp = level[0]
 		screen.game.sync_slots()
 		screen.render(true)
-		ok = screen.game.data.plants.size() == level[1] and screen.body.find_child("Bench%d" % (level[1] - 1), true, false) != null and ok
+		ok = screen.game.data.plants.size() == level[1] and screen.body.find_child("Bench0", true, false) != null and ok
 	var normal_plot: Control = screen.body.find_child("Bench0", true, false)
 	var normal_height := normal_plot.custom_minimum_size.y
 	screen.change_zoom(-1)
 	var zoomed_plot: Control = screen.body.find_child("Bench0", true, false)
 	ok = zoomed_plot.custom_minimum_size.y < normal_height and ok
 	screen.change_zoom(1)
+	screen.game.data.plants.resize(64)
 	screen.game.add("adenium_1", 1)
 	ok = screen.game.plant(63, "adenium_1") and ok
 	screen.render(true)
@@ -137,10 +138,13 @@ func verify() -> void:
 	await process_frame
 	var first_plot: Button = screen.body.find_child("Bench0", true, false)
 	ok = swipe_over(first_plot, screen) and screen.selected == 0 and ok
+	screen.open_nursery_zone(7)
+	await process_frame
+	await process_frame
 	var last_plot: Button = screen.body.find_child("Bench63", true, false)
 	ok = last_plot != null and last_plot.get_node("Plant").texture != null and ok
 	screen.scroll.ensure_control_visible(last_plot)
-	ok = screen.scroll.scroll_vertical > 1000 and ok
+	ok = screen.scroll.scroll_vertical > 0 and ok
 	last_plot.pressed.emit()
 	ok = screen.selected == 63 and press(screen.body, "Regar") and ok
 	screen.selected = 0
@@ -156,6 +160,19 @@ func verify() -> void:
 	ok = press(screen.root, "Comprar 3") and ok
 	ok = screen.game.data.coins == 100 - charge and screen.shop_order.is_empty() and not screen.game.data.plants.has(null) and ok
 	ok = screen.game.count("monstera_1") == 1 and screen.game.count("philodendron_1") == 0 and ok
+	screen.open_tab(2)
+	var balance: int = screen.game.data.coins
+	ok = press(screen.body, "Probar un cruce guiado") and ok
+	var demo_dialog := screen.get_child(screen.get_child_count() - 1) as AcceptDialog
+	ok = demo_dialog != null and press(demo_dialog, "Polinizar en la demostración") and ok
+	var demo_result := screen.get_child(screen.get_child_count() - 1) as AcceptDialog
+	ok = demo_result != null and demo_result.title == "Resultado del cruce" and screen.game.data.discoveries.is_empty() and screen.game.data.coins == balance and ok
+	demo_result.queue_free()
+	screen.open_tab(3)
+	ok = press(screen.body, "Exhibir") and screen.game.data.showcase.size() == 1 and ok
+	screen.group_filter = "showcase"
+	screen.render()
+	ok = press(screen.body, "Quitar de exhibición") and screen.game.data.showcase.is_empty() and ok
 	screen.queue_free()
 	await process_frame
 	for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:

@@ -4,6 +4,16 @@ const GROUPS = {"philodendron":"Filodendros", "monstera":"Monsteras", "adenium":
 const METHODS = {"philodendron":"Esqueje con nudo", "monstera":"Esqueje con nudo", "adenium":"Semilla", "zz":"División de rizoma", "cactus":"Hijuelo", "anthurium":"División de mata", "coleus":"Esqueje"}
 const LEVELS = ["Principiante", "Jardinero", "Viverista", "Especialista en genética", "Empresario botánico"]
 const XP = [0, 30, 100, 280, 650]
+const CAPACITY = [4, 8, 12, 16, 16]
+const MUTATION_ROLLS := 10000
+const MUTATION_START := 9500
+const VERY_RARE_START := 9900
+const FESTIVAL_VERY_RARE_START := 9873
+const LEGENDARY_START := 9990
+const TRAIT_ORDERS := {"variegated": "Follaje variegado", "double": "Adenio de flor doble"}
+const WATER_PACK := "Paquete de riego"
+const WATER_PACK_PRICE := 15
+const DRY_WATER := 25.0
 const FERTILIZERS = {"Crecimiento":10, "Revitalizante":15, "Floración":25, "Premium":50}
 const POTS = {"Plástico":5, "Barro":15, "Cerámica":30, "Inteligente":100}
 const SOILS = {"Tierra orgánica":5, "Fibra de coco":8, "Perlita":10, "Arena gruesa":5, "Corteza de pino":12, "Humus":15}
@@ -28,7 +38,7 @@ func _init(save_path := "user://nursery.json") -> void:
 		item.sell = int(item.sell)
 		catalog[item.id] = item
 	rng.randomize()
-	data = {"version":1, "coins":int(source.initial_coins), "xp":0, "plants":[], "stock":{}, "seen":{}, "discoveries":{}, "sold":0, "order":false, "day":0, "watered":false, "mission":false, "ad":false, "wall":0, "gems":0, "daily":new_daily(), "animations":true}
+	data = {"version":1, "coins":int(source.initial_coins), "xp":0, "plants":[], "stock":{}, "seen":{}, "showcase":[], "discoveries":{}, "sold":0, "order":false, "day":0, "watered":false, "mission":false, "ad":false, "wall":0, "gems":0, "daily":new_daily(), "animations":true}
 	data.plants.resize(int(source.initial_slots))
 
 func level() -> int:
@@ -38,7 +48,8 @@ func level() -> int:
 	return 0
 
 func sync_slots() -> void:
-	data.plants.resize(4 << level())
+	var current: int = data.plants.size()
+	data.plants.resize(maxi(current + current % 2, CAPACITY[level()]))
 
 func info(id: String) -> Dictionary:
 	return data.discoveries.get(id, catalog.get(id, {}))
@@ -57,6 +68,8 @@ func add(item: String, amount: int) -> void:
 
 func buy(item: String) -> bool:
 	var price: int = FERTILIZERS.get(item, POTS.get(item, SOILS.get(item, 0)))
+	if item == WATER_PACK:
+		price = WATER_PACK_PRICE
 	if catalog.has(item) and unlocked(item):
 		price = info(item).buy
 	if price <= 0 or data.coins < price:
@@ -96,7 +109,10 @@ func plant(slot: int, id: String) -> bool:
 func stage(plant_data: Dictionary) -> int:
 	if plant_data.left <= 0:
 		return 3
-	return mini(2, floori(3.0 * (1.0 - plant_data.left / plant_data.total)))
+	var fraction: float = 1.0 - plant_data.left / plant_data.total
+	if plant_data.id == "philodendron_1" and fraction >= 0.15 and fraction < 1.0 / 3.0:
+		return 1
+	return mini(2, floori(3.0 * fraction))
 
 func advance(seconds: float) -> void:
 	for p in data.plants:
@@ -118,6 +134,56 @@ func water(slot: int) -> void:
 	data.watered = true
 	if slot not in data.daily.waters:
 		data.daily.waters.append(slot)
+
+func water_table(slot: int) -> bool:
+	var first := slot - slot % 2
+	var watered := false
+	for index in range(first, mini(first + 2, data.plants.size())):
+		if data.plants[index] != null and data.plants[index].water < 100.0:
+			water(index)
+			watered = true
+	return watered
+
+func dry_slots() -> Array[int]:
+	var slots: Array[int] = []
+	for slot in range(data.plants.size()):
+		var plant = data.plants[slot]
+		if plant != null and plant.pot != "Inteligente" and plant.water < DRY_WATER:
+			slots.append(slot)
+	return slots
+
+func use_water_pack() -> int:
+	if count(WATER_PACK) <= 0:
+		return 0
+	var slots := dry_slots()
+	if slots.is_empty():
+		return 0
+	add(WATER_PACK, -1)
+	for slot in slots:
+		water(slot)
+	return slots.size()
+
+func trait_order_slot(trait_id: String) -> int:
+	for slot in range(data.plants.size()):
+		var plant = data.plants[slot]
+		if plant == null or stage(plant) != 3:
+			continue
+		var item := info(plant.id)
+		if trait_id == "variegated" and item.get("variegated", false):
+			return slot
+		if trait_id == "double" and item.group == "adenium" and item.get("shape", "") == "Doble":
+			return slot
+	return -1
+
+func fill_trait_order(trait_id: String) -> bool:
+	if not TRAIT_ORDERS.has(trait_id) or trait_id in data.daily.trait_orders:
+		return false
+	var slot := trait_order_slot(trait_id)
+	if slot < 0 or not sell(slot):
+		return false
+	data.coins += 12
+	data.daily.trait_orders.append(trait_id)
+	return true
 
 func fertilize(slot: int, name: String) -> bool:
 	var p: Dictionary = data.plants[slot]
@@ -221,10 +287,24 @@ func register_extraordinary(parent: Dictionary) -> String:
 	return id
 
 func mutation(roll: int, festival := false) -> int:
-	if roll < 9500: return 0
-	if roll < (9873 if festival else 9900): return 1
-	if roll < 9990: return 2
+	if roll < MUTATION_START: return 0
+	if roll < very_rare_start(festival): return 1
+	if roll < LEGENDARY_START: return 2
 	return 3
+
+func very_rare_start(festival: bool) -> int:
+	return FESTIVAL_VERY_RARE_START if festival else VERY_RARE_START
+
+func cross_mutation_odds(first: int, second: int) -> Array[float]:
+	if not valid_pair(first, second):
+		return []
+	var left := info(data.plants[first].id)
+	var right := info(data.plants[second].id)
+	var boundary := very_rare_start(left.group == "adenium" and festival_active())
+	var rare := boundary - MUTATION_START
+	if left.group == "anthurium" and recipe_for(left.group, left.id, right.id).is_empty():
+		rare = 0
+	return [100.0 * rare / MUTATION_ROLLS, 100.0 * (LEGENDARY_START - boundary) / MUTATION_ROLLS, 100.0 * (MUTATION_ROLLS - LEGENDARY_START) / MUTATION_ROLLS]
 
 func clone_cost(id: String) -> int:
 	return maxi(4, roundi(info(id).sell * 0.55))
@@ -273,7 +353,7 @@ func cross(first: int, second: int, variety := "") -> String:
 	var left := info(a.id)
 	var right := info(b.id)
 	var rules: Dictionary = cross_rules[group]
-	var rarity := mutation(rng.randi_range(0, 9999))
+	var rarity := mutation(rng.randi_range(0, MUTATION_ROLLS - 1))
 	var recipe := recipe_for(group, a.id, b.id)
 	if group == "anthurium" and rarity >= 2:
 		recipe = rules.discoveries.back()
@@ -297,7 +377,7 @@ func cross(first: int, second: int, variety := "") -> String:
 			"fertility":inherit_number(left, right, "fertility", 70, rarity, 30, 100), "variegated":rarity >= 2,
 			"proposed_rarity":["common","uncommon","rare","legendary"][rarity],
 			"sell":roundi(rules.base_value * [1.0,1.5,3.0,8.0][rarity]),
-			"growth_minutes":maxf(5, (left.growth_minutes + right.growth_minutes) * 0.5 * 100 / speed),
+			"growth_minutes":hybrid_minutes(left, right, speed, rarity),
 		}
 		data.xp += 15
 		sync_slots()
@@ -309,6 +389,10 @@ func inherit_number(left: Dictionary, right: Dictionary, characteristic: String,
 	var b: int = right.get(characteristic, baseline)
 	var range_size := 10 + 5 * mutation_level
 	return clampi(roundi((a + b) * 0.5) + rng.randi_range(-range_size, range_size), minimum, maximum)
+
+func hybrid_minutes(left: Dictionary, right: Dictionary, speed: int, rarity: int) -> float:
+	var inherited: float = (left.growth_minutes + right.growth_minutes) * 50.0 / speed
+	return clampf(inherited, 20.0, 180.0 if rarity == 3 else 60.0)
 
 func cross_adenium(first: int, second: int, variety: String) -> String:
 	if first == second or variety.strip_edges().is_empty():
@@ -328,13 +412,13 @@ func cross_adenium(first: int, second: int, variety: String) -> String:
 	var a_color: String = left.get("color", colors.get(a.id, "Rosado"))
 	var b_color: String = right.get("color", colors.get(b.id, "Rosado"))
 	var color: String = [a_color,b_color,"Rosado",a_color + " / " + b_color][rng.randi_range(0, 3)]
-	var rarity := mutation(rng.randi_range(0, 9999), festival_active())
+	var rarity := mutation(rng.randi_range(0, MUTATION_ROLLS - 1), festival_active())
 	var speed := rng.randi_range(85, 115)
 	var flower_roll := rng.randi_range(0, 99)
 	var double_chance := 40 if a.bloom or b.bloom else 20
 	var shape := "Doble" if flower_roll < double_chance else ("Estrellada" if flower_roll < 65 else "Simple")
 	var id := "hybrid_%d" % (data.discoveries.size() + 1)
-	data.discoveries[id] = {"id":id, "name":variety.strip_edges().left(32), "group":"adenium", "species":"Adenium obesum", "sell":roundi(50.0 * [1.0,1.5,3.0,8.0][rarity]), "growth_minutes":maxf(5, (left.growth_minutes + right.growth_minutes) * 0.5 * 100 / speed), "proposed_rarity":["common","uncommon","rare","legendary"][rarity], "parents":[a.id,b.id], "color":color, "size":rng.randi_range(80,120), "shape":shape, "variegated":rarity >= 2, "speed":speed, "resistance":rng.randi_range(45,95), "fertility":rng.randi_range(45,95)}
+	data.discoveries[id] = {"id":id, "name":variety.strip_edges().left(32), "group":"adenium", "species":"Adenium obesum", "sell":roundi(50.0 * [1.0,1.5,3.0,8.0][rarity]), "growth_minutes":hybrid_minutes(left, right, speed, rarity), "proposed_rarity":["common","uncommon","rare","legendary"][rarity], "parents":[a.id,b.id], "color":color, "size":rng.randi_range(80,120), "shape":shape, "variegated":rarity >= 2, "speed":speed, "resistance":rng.randi_range(45,95), "fertility":rng.randi_range(45,95)}
 	data.coins -= cost
 	a.crossed = true
 	b.crossed = true
@@ -354,7 +438,7 @@ func refresh_day(now: int) -> void:
 		data.daily = new_daily()
 
 func new_daily() -> Dictionary:
-	return {"waters":[], "sales":0, "crosses":0, "board":false, "gift":false}
+	return {"waters":[], "sales":0, "crosses":0, "board":false, "gift":false, "trait_orders":[]}
 
 func festival_active() -> bool:
 	return int(data.day) % 2 == 0
@@ -423,15 +507,20 @@ func usable(candidate: Variant) -> bool:
 	if not candidate is Dictionary or candidate.get("version") != 1:
 		return false
 	for key in data:
-		if key in ["gems", "daily", "animations"] and not candidate.has(key):
+		if key in ["gems", "daily", "animations", "showcase"] and not candidate.has(key):
 			continue
 		if not candidate.has(key) or (typeof(candidate[key]) != typeof(data[key]) and not (typeof(data[key]) == TYPE_INT and candidate[key] is float)):
 			return false
 	if candidate.has("gems") and candidate.gems < 0:
 		return false
+	for id in candidate.get("showcase", []):
+		if not id is String or not candidate.seen.has(id):
+			return false
 	if candidate.has("daily"):
 		var daily: Dictionary = candidate.daily
 		if not daily.get("waters") is Array or not daily.get("board") is bool or not daily.get("gift") is bool:
+			return false
+		if not daily.get("trait_orders", []) is Array:
 			return false
 		for key in ["sales", "crosses"]:
 			var count: Variant = daily.get(key)
@@ -482,8 +571,12 @@ func load_game(now := int(Time.get_unix_time_from_system())) -> void:
 				data.gems = 0
 			if not data.has("daily"):
 				data.daily = new_daily()
+			if not data.daily.has("trait_orders"):
+				data.daily.trait_orders = []
 			if not data.has("animations"):
 				data.animations = true
+			if not data.has("showcase"):
+				data.showcase = []
 			advance(clampf(now - float(data.wall), 0, OFFLINE_CAP))
 			data.wall = maxi(now, int(data.wall))
 			sync_slots()

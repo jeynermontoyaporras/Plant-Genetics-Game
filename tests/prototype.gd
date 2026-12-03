@@ -16,6 +16,9 @@ func _initialize() -> void:
 	check(not game.buy("monstera_4"), "Bloqueo de rareza")
 	check(not game.plant(0,"philodendron_1"), "No se planta sin inventario")
 	check(game.buy("philodendron_1") and game.plant(0,"philodendron_1"), "Comprar y plantar")
+	var seedling: Dictionary = game.data.plants[0].duplicate()
+	seedling.left -= 46.0
+	check(game.stage(seedling) == 1 and seedling.total == 300.0, "Primer brote en aproximadamente 45 segundos y adulta en cinco minutos")
 	check(not game.plant(0,"philodendron_1") and game.count("philodendron_1") == 0, "Consumo de un esqueje")
 	check(not game.sell(0) and game.data.coins == 90, "Una planta inmadura no se vende")
 	game.water(0)
@@ -45,6 +48,12 @@ func _initialize() -> void:
 	resumed.plant(1,"adenium_1")
 	resumed.plant(2,"adenium_1")
 	resumed.advance(1200)
+	var saved_day: int = resumed.data.day
+	resumed.data.day = 1
+	check(resumed.cross_mutation_odds(1, 2) == [4.0, 0.9, 0.1], "Probabilidades mostradas antes del cruce")
+	resumed.data.day = 2
+	check(resumed.cross_mutation_odds(1, 2) == [3.73, 1.17, 0.1], "Probabilidades durante el festival")
+	resumed.data.day = saved_day
 	check(resumed.cross(0,1,"Incompatible").is_empty(), "Cruce incompatible")
 	resumed.rng.seed = 170
 	var id := resumed.cross(1,2,"Turrialba")
@@ -68,11 +77,17 @@ func _initialize() -> void:
 	resumed.sync_slots()
 	resumed.buy("monstera_4")
 	resumed.plant(7,"monstera_4")
+	# Simular un ejemplar de doce horas guardado antes del ajuste de catálogo.
+	resumed.data.plants[7].left = 43200.0
+	resumed.data.plants[7].total = 43200.0
+	resumed.data.plants.resize(64)
+	resumed.data.plants[63] = resumed.data.plants[7].duplicate()
 	check(resumed.save(100240), "Guardar híbrido y cultivo de larga duración")
 	var later := State.new(PATH)
 	later.load_game(200000)
 	check(later.info(id).name == "Turrialba" and later.count(id) == 1, "Persistencia genética")
 	check(is_equal_approx(later.data.plants[7].left, 14400.0), "Tope de ocho horas offline")
+	check(later.data.plants.size() == 64 and later.data.plants[63].id == "monstera_4", "Capacidad anterior y ejemplares en las últimas mesas se conservan")
 	check(resumed.mutation(9873, true) == 2 and resumed.mutation(9873) == 1, "Festival aplica el aumento relativo")
 	resumed.water(1)
 	resumed.water(1)
@@ -97,6 +112,16 @@ func _initialize() -> void:
 	var migrated := State.new(PATH)
 	migrated.load_game(100240)
 	check(migrated.data.gems == 0 and migrated.data.plants[7] != null and migrated.data.coins == resumed.data.coins, "Migración de partida anterior")
+	migrated.data.coins = 100
+	migrated.data.plants[2].pot = "Inteligente"
+	migrated.data.plants[2].water = 0.0
+	migrated.data.plants[7].water = 20.0
+	migrated.data.plants[63].water = 5.0
+	var dry := migrated.dry_slots()
+	check(7 in dry and 63 in dry and 2 not in dry, "El paquete identifica plantas sedientas en todas las zonas y excluye macetas inteligentes")
+	check(migrated.buy(State.WATER_PACK) and migrated.data.coins == 100 - State.WATER_PACK_PRICE, "Compra del paquete de riego con monedas")
+	check(migrated.use_water_pack() == dry.size() and migrated.data.plants[63].water == 100.0, "Un paquete riega todas las plantas elegibles")
+	check(migrated.buy(State.WATER_PACK) and migrated.use_water_pack() == 0 and migrated.count(State.WATER_PACK) == 1, "El paquete se conserva si nadie necesita riego")
 	for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:
 		if FileAccess.file_exists(PATH + suffix):
 			DirAccess.remove_absolute(PATH + suffix)

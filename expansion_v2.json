@@ -7,7 +7,7 @@
       "name": "Anturio Rojo",
       "buy": 40,
       "sell": 100,
-      "growth_minutes": 45,
+      "growth_minutes": 15,
       "proposed_rarity": "common",
       "color": "Rojo"
     },
@@ -18,7 +18,7 @@
       "name": "Anturio Blanco",
       "buy": 80,
       "sell": 200,
-      "growth_minutes": 120,
+      "growth_minutes": 30,
       "proposed_rarity": "uncommon",
       "color": "Blanco"
     },
@@ -29,7 +29,7 @@
       "name": "Anturio Rosado",
       "buy": 140,
       "sell": 350,
-      "growth_minutes": 240,
+      "growth_minutes": 60,
       "proposed_rarity": "rare",
       "color": "Rosado"
     },
@@ -40,7 +40,7 @@
       "name": "Anturio Negro",
       "buy": 280,
       "sell": 700,
-      "growth_minutes": 600,
+      "growth_minutes": 180,
       "proposed_rarity": "legendary",
       "color": "Negro"
     },
@@ -51,7 +51,7 @@
       "name": "Coleus Verde",
       "buy": 12,
       "sell": 30,
-      "growth_minutes": 15,
+      "growth_minutes": 12,
       "proposed_rarity": "common",
       "color": "Verde"
     },
@@ -62,7 +62,7 @@
       "name": "Coleus Lima",
       "buy": 26,
       "sell": 65,
-      "growth_minutes": 40,
+      "growth_minutes": 20,
       "proposed_rarity": "uncommon",
       "color": "Lima"
     },
@@ -73,7 +73,7 @@
       "name": "Coleus Rojo",
       "buy": 56,
       "sell": 140,
-      "growth_minutes": 90,
+      "growth_minutes": 45,
       "proposed_rarity": "rare",
       "color": "Rojo"
     },
@@ -84,7 +84,7 @@
       "name": "Coleus Rosado",
       "buy": 100,
       "sell": 250,
-      "growth_minutes": 180,
+      "growth_minutes": 90,
       "proposed_rarity": "legendary",
       "color": "Rosado"
     }

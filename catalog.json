@@ -10,37 +10,37 @@
       "name": "Deliciosa verde",
       "buy": 30,
       "sell": 75,
-      "growth_minutes": 30,
+      "growth_minutes": 10,
       "proposed_rarity": "common"
     },
     {
-      "id": "monstera_2",
+      "id": "monstera_2", "variegated": true,
       "group": "monstera",
       "species": "Monstera deliciosa",
       "name": "Thai Constellation",
       "buy": 100,
       "sell": 250,
-      "growth_minutes": 180,
+      "growth_minutes": 25,
       "proposed_rarity": "uncommon"
     },
     {
-      "id": "monstera_3",
+      "id": "monstera_3", "variegated": true,
       "group": "monstera",
       "species": "Monstera deliciosa",
       "name": "Aurea",
       "buy": 160,
       "sell": 400,
-      "growth_minutes": 360,
+      "growth_minutes": 50,
       "proposed_rarity": "rare"
     },
     {
-      "id": "monstera_4",
+      "id": "monstera_4", "variegated": true,
       "group": "monstera",
       "species": "Monstera deliciosa",
       "name": "Albo",
       "buy": 240,
       "sell": 600,
-      "growth_minutes": 720,
+      "growth_minutes": 180,
       "proposed_rarity": "legendary"
     },
     {
@@ -50,7 +50,7 @@
       "name": "Rosada",
       "buy": 20,
       "sell": 50,
-      "growth_minutes": 20,
+      "growth_minutes": 8,
       "proposed_rarity": "common"
     },
     {
@@ -60,7 +60,7 @@
       "name": "Blanca",
       "buy": 50,
       "sell": 125,
-      "growth_minutes": 60,
+      "growth_minutes": 20,
       "proposed_rarity": "uncommon"
     },
     {
@@ -70,17 +70,17 @@
       "name": "Roja intensa",
       "buy": 100,
       "sell": 250,
-      "growth_minutes": 180,
+      "growth_minutes": 45,
       "proposed_rarity": "rare"
     },
     {
-      "id": "adenium_4",
+      "id": "adenium_4", "shape": "Doble",
       "group": "adenium",
       "species": "Adenium obesum",
       "name": "Doble púrpura",
       "buy": 200,
       "sell": 500,
-      "growth_minutes": 480,
+      "growth_minutes": 120,
       "proposed_rarity": "legendary"
     },
     {
@@ -90,7 +90,7 @@
       "name": "Verde",
       "buy": 25,
       "sell": 65,
-      "growth_minutes": 60,
+      "growth_minutes": 12,
       "proposed_rarity": "common"
     },
     {
@@ -100,7 +100,7 @@
       "name": "Zenzi",
       "buy": 60,
       "sell": 150,
-      "growth_minutes": 180,
+      "growth_minutes": 30,
       "proposed_rarity": "uncommon"
     },
     {
@@ -110,17 +110,17 @@
       "name": "Raven",
       "buy": 120,
       "sell": 300,
-      "growth_minutes": 360,
+      "growth_minutes": 60,
       "proposed_rarity": "rare"
     },
     {
-      "id": "zz_4",
+      "id": "zz_4", "variegated": true,
       "group": "zz",
       "species": "Zamioculcas zamiifolia",
       "name": "Variegada",
       "buy": 220,
       "sell": 550,
-      "growth_minutes": 720,
+      "growth_minutes": 240,
       "proposed_rarity": "legendary"
     },
     {
@@ -134,7 +134,7 @@
       "proposed_rarity": "common"
     },
     {
-      "id": "philodendron_2",
+      "id": "philodendron_2", "variegated": true,
       "group": "philodendron",
       "species": "Philodendron hederaceum",
       "name": "Brasil",
@@ -154,13 +154,13 @@
       "proposed_rarity": "rare"
     },
     {
-      "id": "philodendron_4",
+      "id": "philodendron_4", "variegated": true,
       "group": "philodendron",
       "species": "Philodendron hederaceum",
       "name": "Rio",
       "buy": 100,
       "sell": 250,
-      "growth_minutes": 120,
+      "growth_minutes": 90,
       "proposed_rarity": "legendary"
     },
     {
@@ -180,7 +180,7 @@
       "name": "Copper King",
       "buy": 40,
       "sell": 100,
-      "growth_minutes": 45,
+      "growth_minutes": 25,
       "proposed_rarity": "uncommon"
     },
     {
@@ -190,7 +190,7 @@
       "name": "Cristata",
       "buy": 90,
       "sell": 225,
-      "growth_minutes": 120,
+      "growth_minutes": 55,
       "proposed_rarity": "rare"
     },
     {
@@ -200,7 +200,7 @@
       "name": "Cristata cobriza",
       "buy": 150,
       "sell": 375,
-      "growth_minutes": 300,
+      "growth_minutes": 120,
       "proposed_rarity": "legendary"
     }
   ]

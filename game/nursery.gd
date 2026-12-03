@@ -39,6 +39,7 @@ const PACK := "res://art/pack-v2/"
 const POT_ART := {"Plástico":"plastic", "Barro":"clay", "Cerámica":"ceramic", "Inteligente":"smart"}
 const STAGE_ART := ["propagule", "sprout", "young", "adult"]
 const ZOOM_LEVELS := [0.78, 1.0, 1.18]
+const ZONE_SIZE := 8
 var zoom_level := 1
 var plant_art: Dictionary = {}
 var potted_sprites: Dictionary = {}
@@ -282,6 +283,7 @@ func commit(ok: bool, success: String, failure := "No se pudo completar. Revisá
 func tick() -> void:
 	if paused:
 		return
+	var dry_before := game.dry_slots().size() if tab == 0 else 0
 	var now := Time.get_ticks_msec()
 	game.advance(maxf(0, (now - last_tick) / 1000.0))
 	last_tick = now
@@ -290,7 +292,7 @@ func tick() -> void:
 	if now - checkpoint >= 10000:
 		game.save()
 		checkpoint = now
-	if game.data.day != previous_day or (tab in [0, 2, 4] and stages != plant_stages()):
+	if game.data.day != previous_day or (tab in [0, 2, 4] and stages != plant_stages()) or (tab == 0 and dry_before != game.dry_slots().size()):
 		render()
 		return
 	for entry in plot_status:
@@ -470,16 +472,17 @@ func mount_plant(plant: Image, pot: Image) -> ImageTexture:
 	return ImageTexture.create_from_image(fit)
 
 func plot_badge(plant: Dictionary) -> Texture2D:
-	if plant.water < 25:
+	if plant.water < State.DRY_WATER:
 		return icons.water
 	if game.stage(plant) == 3:
 		return icons.coins
 	return null
 
 func show_plot(slot: int) -> void:
+	var changed_zone := slot / ZONE_SIZE != selected / ZONE_SIZE
 	selected = slot
 	detail_visible = true
-	render()
+	render(changed_zone)
 	reveal_care_panel()
 
 func reveal_care_panel() -> void:
@@ -599,7 +602,7 @@ func nursery_overview() -> void:
 		style.content_margin_left = 2
 		style.content_margin_right = 2
 		claim.add_theme_stylebox_override(state, style)
-	var event := action(side, "Evento especial\nMutaciones raras +30%" if game.festival_active() else "Evento especial\nPróximo festival", show_events)
+	var event := action(side, "Evento especial\nMutaciones muy raras +30%" if game.festival_active() else "Evento especial\nPróximo festival", show_events)
 	event.custom_minimum_size.y = 53
 	event.add_theme_font_size_override("font_size", 13)
 	event.add_theme_stylebox_override("normal", flat(Color("#3a105b"), 12, Color("#d78fff")))
@@ -612,10 +615,39 @@ func change_zoom(direction: int) -> void:
 
 func nursery() -> void:
 	nursery_overview()
-	for first in range(0, game.data.plants.size(), 2):
+	var supplies := game.count(State.WATER_PACK)
+	var thirsty := game.dry_slots().size()
+	if supplies > 0:
+		action(body, "Riego general · %d plantas sedientas · %d paquetes" % [thirsty, supplies], water_with_pack, thirsty > 0, true)
+	elif thirsty > 0:
+		action(body, "Paquetes de riego · %d plantas sedientas" % thirsty, open_water_shop)
+	if game.data.xp < 4:
+		label(body, "Primer cultivo · Comprá un filodendro verde y observá su primer brote." if game.data.xp == 0 else "Tu vivero ya está creciendo. Tocá una planta para ver su etapa y cuidarla.", 14, CREAM)
+	var start := (selected / ZONE_SIZE) * ZONE_SIZE
+	if game.data.plants.size() > ZONE_SIZE:
+		var zones: Array[String] = []
+		for first in range(0, game.data.plants.size(), ZONE_SIZE):
+			zones.append("Zona %d · espacios %d–%d" % [first / ZONE_SIZE + 1, first + 1, mini(first + ZONE_SIZE, game.data.plants.size())])
+		var zone_picker := dropdown(body, zones)
+		zone_picker.select(start / ZONE_SIZE)
+		zone_picker.item_selected.connect(open_nursery_zone)
+	for first in range(start, mini(start + ZONE_SIZE, game.data.plants.size()), 2):
 		cultivation_table(first, ZOOM_LEVELS[zoom_level])
 		if detail_visible and selected in [first, first + 1]:
 			plant_details()
+
+func open_nursery_zone(index: int) -> void:
+	selected = index * ZONE_SIZE
+	detail_visible = false
+	render(true)
+
+func open_water_shop() -> void:
+	shop_mode = 1
+	open_tab(1)
+
+func water_with_pack() -> void:
+	var watered := game.use_water_pack()
+	commit(watered > 0, "Regaste %d plantas con un paquete." % watered)
 
 func cultivation_table(first: int, zoom: float) -> void:
 	var surface := roundi(171 * zoom)
@@ -692,7 +724,7 @@ func show_events() -> void:
 	var remaining := clampi(transition - int(Time.get_unix_time_from_system()), 0, 86400)
 	var schedule := "%d h %02d min" % [remaining / 3600, (remaining % 3600) / 60]
 	if game.festival_active():
-		label(form, "+30% de probabilidad relativa de mutación rara en cruces de adenios.
+		label(form, "+30% de probabilidad relativa de mutación muy rara en cruces de adenios.
 Termina en " + schedule)
 	else:
 		label(form, "El próximo festival empieza en " + schedule + ".")
@@ -760,6 +792,9 @@ func plant_details() -> void:
 	var ready := game.stage(chosen) == 3
 	care_action(actions, "Reproducir", open_tab.bind(2), Color("#714593"), ready)
 	care_action(actions, "Vender · %d" % game.value(chosen), func(): commit(game.sell(selected), "Vendiste la planta."), Color("#8a5711"), ready)
+	var neighbor = game.data.plants[selected ^ 1]
+	if neighbor != null:
+		action(detail, "Regar toda la mesa", func(): commit(game.water_table(selected), "Regaste la mesa.", "La mesa ya tiene suficiente agua."))
 	if not ready and game.data.gems > 0:
 		action(detail, "Acelerar 10 min · 1 gema", func(): commit(game.accelerate(selected), "Aceleraste el crecimiento."))
 	if ready and State.POTS.has(chosen.pot):
@@ -904,7 +939,7 @@ func show_repot() -> void:
 func store() -> void:
 	heading("Tienda", "Material vegetal e insumos para tu vivero")
 	var bar := stack(body, false)
-	var tabs := ["Plantas","Abonos","Macetas","Sustratos"]
+	var tabs := ["Plantas","Insumos","Macetas","Sustratos"]
 	for index in range(tabs.size()):
 		var category := action(bar, tabs[index], func(): shop_mode = index; render(true), true, index == shop_mode)
 		style_shop_category(category, index == shop_mode)
@@ -934,6 +969,11 @@ func store() -> void:
 		for id in families[shop_family]:
 			plant_shop_row(id)
 		return
+	if shop_mode == 1:
+		var irrigation := card(body)
+		label(irrigation, "Paquete de riego · %d disponibles" % game.count(State.WATER_PACK), 20)
+		label(irrigation, "Un uso riega todas las plantas sedientas del vivero.", 14, MUTED)
+		action(irrigation, "Comprar paquete · %d monedas" % State.WATER_PACK_PRICE, buy_from_shop.bind(State.WATER_PACK, State.WATER_PACK), game.data.coins >= State.WATER_PACK_PRICE)
 	var stock: Dictionary = [State.FERTILIZERS, State.POTS, State.SOILS][shop_mode - 1]
 	for item in stock:
 		var slot := card(body)
@@ -957,7 +997,7 @@ func plant_shop_row(id: String) -> void:
 	var details := stack(row)
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label(details, item.name, 17)
-	label(details, "%d monedas" % item.buy if game.unlocked(id) else "Se desbloquea al subir de nivel", 14, MUTED)
+	label(details, "%d monedas · %d min" % [item.buy, int(item.growth_minutes)] if game.unlocked(id) else "Se desbloquea al subir de nivel", 14, MUTED)
 	if game.unlocked(id):
 		var controls := stack(row, false)
 		controls.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1023,6 +1063,8 @@ func buy_from_shop(id: String, title: String) -> void:
 
 func genetics() -> void:
 	heading("Genética", "Reproducí plantas adultas y registrá nuevas variedades.")
+	if game.data.discoveries.is_empty():
+		action(body, "Probar un cruce guiado", demo_cross, true, true)
 	var adults := {"adenium":[], "anthurium":[], "coleus":[]}
 	for slot in range(game.data.plants.size()):
 		var plant = game.data.plants[slot]
@@ -1071,6 +1113,7 @@ func cross_panel(group: String, adults: Array) -> void:
 		box.add_child(variety)
 	else:
 		label(box, "El cruce puede descubrir una variedad. El resultado depende de la herencia y la mutación.", 14, MUTED)
+	var odds := label(box, "", 15, GOLD)
 	var button := action(box, "Polinizar", func():
 		var first: int = first_slots[a.selected]
 		var second: int = pairs[first][b.selected]
@@ -1078,11 +1121,20 @@ func cross_panel(group: String, adults: Array) -> void:
 		var message := "El cruce se realizó sin un descubrimiento."
 		if not result.is_empty() and result != State.NO_DISCOVERY:
 			message = "Recibiste material de %s." % game.info(result).name
-		commit(not result.is_empty(), message, "Revisá los progenitores, el nombre y el saldo."),
+		commit(not result.is_empty(), message, "Revisá los progenitores, el nombre y el saldo.")
+		if not result.is_empty() and result != State.NO_DISCOVERY:
+			show_cross_result(result),
 		true, true)
 	var update_price := func():
 		var first: int = first_slots[a.selected]
-		var price := game.cross_cost(first, pairs[first][b.selected])
+		var second: int = pairs[first][b.selected]
+		var price := game.cross_cost(first, second)
+		var chances := game.cross_mutation_odds(first, second)
+		odds.text = "Mutación por cruce\nRara %s %% · Muy rara %s %% · Legendaria %s %%" % [
+			("%.2f" % chances[0]).replace(".", ","), ("%.2f" % chances[1]).replace(".", ","), ("%.2f" % chances[2]).replace(".", ",")]
+		if group == "adenium":
+			var double_odds := 40 if game.data.plants[first].bloom or game.data.plants[second].bloom else 20
+			odds.text += "\nPosible flor doble · %d %%" % double_odds
 		button.text = "Polinizar · %d monedas" % price
 		button.disabled = game.data.coins < price
 	var update_second := func():
@@ -1095,11 +1147,45 @@ func cross_panel(group: String, adults: Array) -> void:
 	b.item_selected.connect(func(_index): update_price.call())
 	update_second.call()
 
+func demo_cross() -> void:
+	var demo := State.new()
+	demo.data.coins = 500
+	for slot in range(2):
+		var id: String = ["adenium_1", "adenium_2"][slot]
+		demo.add(id, 1)
+		demo.plant(slot, id)
+	demo.advance(1200.0)
+	var form := dashboard_dialog("Cruce guiado")
+	label(form, "Adenio rosado × adenio blanco", 20, GOLD)
+	label(form, "Un cruce puede combinar colores y formas. Tocá Polinizar para ver un resultado de prueba.", 16)
+	var popup := form.get_parent() as AcceptDialog
+	action(form, "Polinizar en la demostración", func():
+		var id := demo.cross(0, 1, "Adenio de demostración")
+		if not id.is_empty():
+			popup.hide()
+			popup.queue_free()
+			show_cross_result(id, demo),
+		true, true)
+	popup.popup_centered()
+
+func show_cross_result(id: String, demo: State = null) -> void:
+	var source := game if demo == null else demo
+	var item := source.info(id)
+	var form := dashboard_dialog("Resultado del cruce")
+	label(form, item.name, 22, GOLD)
+	var preview := picture(form, planted_texture(item, 3, "Básica"))
+	preview.custom_minimum_size.y = 120
+	label(form, "Aspecto al madurar", 14, MUTED)
+	label(form, "%s × %s" % [source.info(item.parents[0]).name, source.info(item.parents[1]).name], 16)
+	label(form, "%s · %s" % [item.color, item.shape], 16)
+	label(form, "Material recibido en el inventario" if demo == null else "Cruce de demostración", 14, MUTED)
+	(form.get_parent() as AcceptDialog).popup_centered()
+
 func collection() -> void:
 	heading("Colección", "%d variedades cultivadas · %d descubrimientos" % [game.data.seen.size(),game.data.discoveries.size()])
-	var filters := [""]
+	var filters := ["", "showcase"]
 	filters.append_array(State.GROUPS.keys())
-	var options := ["Todas las familias"]
+	var options := ["Todas las familias", "Mi exhibición"]
 	for id in State.GROUPS:
 		options.append(State.GROUPS[id])
 	var menu := dropdown(body, options)
@@ -1108,7 +1194,9 @@ func collection() -> void:
 	var entries: Array = game.catalog.keys() + game.data.discoveries.keys()
 	for id in entries:
 		var item := game.info(id)
-		if not group_filter.is_empty() and item.group != group_filter:
+		if group_filter == "showcase" and id not in game.data.showcase:
+			continue
+		if group_filter not in ["", "showcase"] and item.group != group_filter:
 			continue
 		var panel := card(body)
 		var row := stack(panel, false)
@@ -1120,6 +1208,18 @@ func collection() -> void:
 		label(facts, "%s · %s · %s" % [item.species,RARITIES[item.proposed_rarity],"Cultivada" if game.data.seen.has(id) else "Por cultivar"], 14, MUTED)
 		if item.has("parents"):
 			label(panel, "%s × %s\nColor: %s · Forma: %s · Tamaño: %d\nVelocidad: %d · Resistencia: %d · Fertilidad: %d · %s" % [game.info(item.parents[0]).name, game.info(item.parents[1]).name,item.color,item.shape,item.size,item.speed,item.resistance,item.fertility,"Variegada" if item.variegated else "Sin variegación"], 14, GOLD)
+		if game.data.seen.has(id):
+			var exhibited: bool = id in game.data.showcase
+			action(panel, "Quitar de exhibición" if exhibited else "Exhibir", toggle_exhibit.bind(id))
+	if group_filter == "showcase" and game.data.showcase.is_empty():
+		label(body, "Marcá una variedad cultivada con Exhibir para verla acá.", 16, MUTED)
+
+func toggle_exhibit(id: String) -> void:
+	if id in game.data.showcase:
+		game.data.showcase.erase(id)
+	else:
+		game.data.showcase.append(id)
+	commit(true, "")
 
 func market() -> void:
 	heading("Mercado", "%d plantas vendidas" % int(game.data.sold))
@@ -1136,6 +1236,14 @@ func market() -> void:
 		var exhibit := picture(order, planted_texture(game.info(game.data.plants[found].id), 3, "Básica"))
 		exhibit.custom_minimum_size.y = 76
 	action(order, "Pedido entregado" if game.data.order else "Entregar pedido", func(): commit(game.sell(found,false,true),"Entregaste el pedido."), found >= 0 and not game.data.order, true)
+	for trait_id in State.TRAIT_ORDERS:
+		var request := card(body)
+		var candidate := game.trait_order_slot(trait_id)
+		var fulfilled: bool = trait_id in game.data.daily.trait_orders
+		label(request, "Pedido del día · " + State.TRAIT_ORDERS[trait_id], 19)
+		label(request, "Entregá un ejemplar adulto. Recibís 12 monedas extra y recuperás la maceta.", 14, MUTED)
+		var caption: String = "Entregar " + game.info(game.data.plants[candidate].id).name if candidate >= 0 else "Buscá una planta compatible"
+		action(request, "Pedido entregado" if fulfilled else caption, func(): commit(game.fill_trait_order(trait_id), "Entregaste el pedido del día."), not fulfilled and candidate >= 0)
 	var mission := card(body)
 	label(mission, "Misión diaria · Regá una planta", 21)
 	action(mission, "Recompensa cobrada" if game.data.mission else "Reclamar · 5 monedas", func(): commit(game.claim_mission(),"Cobraste la misión diaria."), game.data.watered and not game.data.mission)
