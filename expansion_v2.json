@@ -1,0 +1,171 @@
+{
+  "base": [
+    {
+      "id": "anthurium_rojo",
+      "group": "anthurium",
+      "species": "Anthurium andraeanum",
+      "name": "Anturio Rojo",
+      "buy": 40,
+      "sell": 100,
+      "growth_minutes": 15,
+      "proposed_rarity": "common",
+      "color": "Rojo"
+    },
+    {
+      "id": "anthurium_blanco",
+      "group": "anthurium",
+      "species": "Anthurium andraeanum",
+      "name": "Anturio Blanco",
+      "buy": 80,
+      "sell": 200,
+      "growth_minutes": 30,
+      "proposed_rarity": "uncommon",
+      "color": "Blanco"
+    },
+    {
+      "id": "anthurium_rosado",
+      "group": "anthurium",
+      "species": "Anthurium andraeanum",
+      "name": "Anturio Rosado",
+      "buy": 140,
+      "sell": 350,
+      "growth_minutes": 60,
+      "proposed_rarity": "rare",
+      "color": "Rosado"
+    },
+    {
+      "id": "anthurium_negro",
+      "group": "anthurium",
+      "species": "Anthurium andraeanum",
+      "name": "Anturio Negro",
+      "buy": 280,
+      "sell": 700,
+      "growth_minutes": 180,
+      "proposed_rarity": "legendary",
+      "color": "Negro"
+    },
+    {
+      "id": "coleus_verde",
+      "group": "coleus",
+      "species": "Coleus scutellarioides",
+      "name": "Coleus Verde",
+      "buy": 12,
+      "sell": 30,
+      "growth_minutes": 12,
+      "proposed_rarity": "common",
+      "color": "Verde"
+    },
+    {
+      "id": "coleus_lima",
+      "group": "coleus",
+      "species": "Coleus scutellarioides",
+      "name": "Coleus Lima",
+      "buy": 26,
+      "sell": 65,
+      "growth_minutes": 20,
+      "proposed_rarity": "uncommon",
+      "color": "Lima"
+    },
+    {
+      "id": "coleus_rojo",
+      "group": "coleus",
+      "species": "Coleus scutellarioides",
+      "name": "Coleus Rojo",
+      "buy": 56,
+      "sell": 140,
+      "growth_minutes": 45,
+      "proposed_rarity": "rare",
+      "color": "Rojo"
+    },
+    {
+      "id": "coleus_rosado",
+      "group": "coleus",
+      "species": "Coleus scutellarioides",
+      "name": "Coleus Rosado",
+      "buy": 100,
+      "sell": 250,
+      "growth_minutes": 90,
+      "proposed_rarity": "legendary",
+      "color": "Rosado"
+    }
+  ],
+  "crosses": {
+    "anthurium": {
+      "base_value": 100,
+      "ordinary_chance": 0.7,
+      "cost_rate": 0.25,
+      "minimum_cost": 12,
+      "discoveries": [
+        {
+          "id": "anthurium_aurora",
+          "name": "Anturio Aurora",
+          "parents": [
+            "anthurium_blanco",
+            "anthurium_rosado"
+          ]
+        },
+        {
+          "id": "anthurium_rubi",
+          "name": "Anturio Rubí",
+          "parents": [
+            "anthurium_rojo",
+            "anthurium_negro"
+          ]
+        },
+        {
+          "id": "anthurium_amatista",
+          "name": "Anturio Amatista",
+          "parents": [
+            "anthurium_rosado",
+            "anthurium_negro"
+          ]
+        },
+        {
+          "id": "anthurium_esmeralda",
+          "name": "Anturio Esmeralda",
+          "parents": []
+        }
+      ]
+    },
+    "coleus": {
+      "base_value": 30,
+      "ordinary_chance": 0.7,
+      "cost_rate": 0.25,
+      "minimum_cost": 12,
+      "discoveries": [
+        {
+          "id": "coleus_tricolor",
+          "name": "Coleus Tricolor",
+          "parents": [
+            "coleus_verde",
+            "coleus_rojo"
+          ]
+        },
+        {
+          "id": "coleus_borgona",
+          "name": "Coleus Borgoña",
+          "parents": [
+            "coleus_rojo",
+            "coleus_rosado"
+          ]
+        },
+        {
+          "id": "coleus_dorado",
+          "name": "Coleus Dorado",
+          "parents": [
+            "coleus_verde",
+            "coleus_lima"
+          ]
+        },
+        {
+          "id": "coleus_aurora",
+          "name": "Coleus Aurora",
+          "parents": [
+            "coleus_lima",
+            "coleus_rosado"
+          ]
+        }
+      ]
+    }
+  }
+}
